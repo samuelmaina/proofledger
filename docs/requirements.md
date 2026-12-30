@@ -8,14 +8,17 @@ Owner: Requirements Analyst. Source: `docs/brief.md` and `docs/contracts/api.md`
 |---|---|
 | Demo user | Create test-money accounts in enabled currencies and transfer money within one currency. |
 | Demo user | See that balances and per-currency totals stay correct after each transfer. |
-| Reviewer or learner | Inspect and verify the arithmetic proof for a transfer, and see its limits. |
+| Reviewer or learner | Inspect transfer verification from the append-only ledger, the OpenJML code-correctness proof, and their limits. |
 | Operator | Run the app locally, check integrity, and trust that retries never post twice. |
 
 ## 2. Scope
 
 In scope:
 - One local ledger with multiple 2-decimal currencies; `KES` default, `USD` enabled.
-- Accounts, same-currency transfers, postings, and per-transfer proof certificates.
+- Accounts, same-currency transfers, append-only ledger entries, and derived
+  balances. Transactions are verified from the append-only ledger.
+- Code-correctness proofs: JML contracts in plain Java checked with OpenJML.
+  Proofs apply to the code, not to each transaction; no proof certificate.
 - Strict idempotency and single-transaction atomicity for transfers.
 - REST API with ProblemDetail errors, integrity reconciliation per currency.
 - React + TypeScript + Vite web client served by Spring Boot.
@@ -34,7 +37,12 @@ Out of scope:
   be enabled through configuration.
 - The transfer currency is never a request field. It is the shared currency of
   the source and destination accounts.
+- `2.25` major units equals `225` minor units. All money arithmetic and JML
+  contracts use integer minor units.
 - Correctness is the first goal. Idempotency is a core correctness rule.
+  Transfers and ledger entries are append-only, with no update or delete paths.
+- Proofs apply to code correctness only. There is no per-transfer proof
+  certificate, proof table, or proof endpoint.
 
 ## 4. Functional requirements
 
@@ -107,8 +115,8 @@ destination above the balance limit.
 
 Acceptance criteria:
 - Given the source balance is less than the amount, when a new transfer is
-  requested, then `422` returns a ProblemDetail and no balance, transfer,
-  posting, or proof changes are stored.
+  requested, then `422` returns a ProblemDetail and no transfer or ledger entry
+  is stored.
 - Given the destination balance plus the amount is above 1,000,000,000,000 minor
   units, then `422` returns a ProblemDetail and nothing is stored.
 - Given the source balance exactly equals the amount, then the transfer succeeds
@@ -123,8 +131,8 @@ different request is rejected.
 
 Acceptance criteria:
 - Given a new key and valid request, when `POST /api/transfers` is called, then
-  `201` returns `replayed: false` and stores one transfer, two postings, and one
-  proof.
+  `201` returns `replayed: false` and stores one transfer and two ledger entries,
+  with no proof certificate.
 - Given the same key and the same source, destination, and amount are sent again,
   when `POST /api/transfers` is called, then `200` returns the original transfer
   id and data with `replayed: true`, and account balances, posting count, and
@@ -138,59 +146,69 @@ Acceptance criteria:
   or fails without a second posting.
 
 ### FR-07 Atomic transfer commit
-A transfer's transfer row, balance changes, postings, and proof certificate
-commit together or not at all.
+A transfer's transfer row and ledger entries commit together or not at all.
 
 Acceptance criteria:
-- Given a failure while writing postings or the proof after balance changes,
-  when the transfer fails, then the transaction rolls back and accounts,
-  transfers, postings, and proofs are unchanged.
-- Given a successful transfer, then one query sees the transfer, both postings,
-  the proof, and both new balances together.
+- Given a failure while writing the transfer row or ledger entries, when the
+  transfer fails, then the transaction rolls back and no transfer or ledger
+  entry is added.
+- Given a successful transfer, then one query sees the transfer and both ledger
+  entries together, and derived balances include both entries.
 - Given two concurrent transfers affecting the same accounts, then accounts are
-  locked in ascending id order and the final balances equal the serial result.
+  locked in ascending id order and the final derived balances equal the serial
+  result.
 
-### FR-08 Proof certificate generation and storage
-Each posted transfer gets one proof certificate with an arithmetic claim and a
-linked chain of justified steps. Certificates contain no currency field.
-
-Acceptance criteria:
-- Given a successful transfer, when `GET /api/transfers/{id}/proof` is called,
-  then `200` returns a certificate with title, explanation, a claim for
-  `((total_before + amount) + -amount) = total_before`, and a non-empty linked
-  step chain using only valid rules.
-- Given an unknown transfer id or a transfer without a proof, then `404` returns
-  a ProblemDetail.
-- Given a certificate, then it contains no currency code or exchange-rate field.
-
-### FR-09 Proof verification
-The system verifies submitted proof certificates with an independent pure Java
-checker and returns a clear valid or invalid result.
+### FR-08 Append-only ledger entries and derived balances
+Each posted transfer appends one DEBIT entry to the destination and one CREDIT
+entry to the source for the shared currency and amount. Transfers and ledger
+entries are insert-only. Account balances are derived from opening balances plus
+ledger entries. No per-transfer proof certificate is stored.
 
 Acceptance criteria:
-- Given a well-formed valid certificate, when `POST /api/proofs/verify` is
-  called, then `200` returns `valid: true`, the checked step count, and a clear
-  message.
-- Given a tampered equation, a false claim, a gap in the chain, wrong endpoints,
-  or an unknown rule, then `200` returns `valid: false` with a message.
-- Given a malformed certificate object, then `200` returns `valid: false` without
-  a server error.
-- Given malformed JSON, then `400` returns a ProblemDetail.
+- Given a successful transfer, then exactly one transfer row and two ledger
+  entries are appended, in the shared currency and amount: DEBIT to destination
+  and CREDIT to source.
+- Given the API, then no endpoint can update or delete a transfer or ledger
+  entry, and the code has no update or delete statement for them.
+- Given an account, then its balance equals its opening balance plus DEBIT
+  entries minus CREDIT entries, with no stored balance cache to drift.
+- Given a transfer response or integrity response, then no proof certificate,
+  proof field, or `certificatesChecked` count exists.
+
+### FR-09 Code-correctness proofs with JML and OpenJML
+The system checks core balance arithmetic in `LedgerLaws` with JML contracts and
+OpenJML. Proofs apply to code correctness, not to each transaction.
+
+Acceptance criteria:
+- Given `LedgerLaws`, then it has JML contracts for debit, credit, non-negative
+  balance, and equal debit/credit conservation over integer minor units (for
+  example `2.25` major units is `225` minor units).
+- Given the OpenJML check script, then it checks `LedgerLaws` and records the
+  command and result; any failed proof obligation makes the script fail.
+- Given an invalid credit where amount exceeds balance, or a value outside the
+  allowed bounds, then the contract precondition or code guard rejects it and a
+  JUnit test proves the rejection.
+- Given a valid transfer, then no per-transfer proof certificate is generated,
+  stored, or returned, and no proof endpoint exists.
+- Given an OpenJML result or proof note, then it does not claim to prove SQL,
+  HTTP, concurrency, idempotency, or the React client.
 
 ### FR-10 Integrity reconciliation
-The system reconciles the ledger per currency from stored postings, verifies all
-stored proofs, and never adds totals from different currencies.
+The system reconciles the ledger per currency from append-only ledger entries,
+checks derived balances and journal rules, and never adds totals from different
+currencies.
 
 Acceptance criteria:
 - Given accounts and transfers in `KES` and `USD`, when `GET /api/integrity` is
   called, then `200` returns `totals` with one entry per currency that has
-  accounts, sorted by currency code, and the per-currency total balances equal the
-  total opening balances.
+  accounts, sorted by currency code, and each total balance equals the total
+  opening balances for that currency.
 - Given per-currency totals, then `totalBalanceMinor` for `KES` contains only
   `KES` accounts and `USD` totals contain only `USD` accounts.
-- Given all rules pass, then `ok: true` and `problems` is empty.
-- Given a tampered balance, bad posting, or invalid stored proof, then the check
-  reports `ok: false` and lists the problem.
+- Given all rules pass, then `ok: true`, `problems` is empty, and the response
+  has no `certificatesChecked` field.
+- Given a bad ledger entry, missing entry, wrong-currency entry, or negative
+  derived balance, then the check reports `ok: false` and lists the problem.
 
 ### FR-11 Transfer read endpoints
 The system exposes transfer history and one transfer by id.
@@ -245,33 +263,35 @@ Acceptance criteria:
   and integrity data.
 - Given the server returns an error, then the client shows a clear error message.
 
-### FR-15 Web client: proof inspector and integrity display
-The React client shows the live integrity badge and lets the user inspect and
-verify a proof.
+### FR-15 Web client: transaction verification and integrity display
+The React client shows the live integrity badge and shows how each transaction
+is verified from the append-only ledger. It has no proof inspector or proof
+certificate view.
 
 Acceptance criteria:
 - Given integrity is `ok: true`, then the page shows a positive integrity badge;
   given `ok: false`, then it shows a clear failure state.
-- Given a transfer with a proof, when the user opens the proof inspector, then
-  the claim, steps, and rule names are shown, and the JSON is editable.
-- Given the user clicks Verify, then the client calls `POST /api/proofs/verify`
-  and shows valid or invalid clearly.
+- Given a transfer, then the activity list shows its two ledger entries (DEBIT
+  destination, CREDIT source), and marks a replayed response clearly.
+- Given the verification view, then it explains that transactions are verified
+  from append-only entries and per-currency integrity, and it never calls a
+  proof endpoint.
 - Given server text is displayed, then it is rendered as text nodes, not raw HTML.
 
 ## 5. Non-functional requirements
 
 | ID | Requirement |
 |---|---|
-| NFR-01 | Correctness first: each production rule has a test that fails when the rule is broken. Tests and proof checks must not be weakened to pass. |
+| NFR-01 | Correctness first: each production rule has a test that fails when the rule is broken. Core balance arithmetic has JML contracts checked with OpenJML. Tests and proof checks must not be weakened to pass. |
 | NFR-02 | Idempotency: every transfer requires a key; replay returns the original transfer without double posting; conflicting reuse is `409`; concurrent retries cannot double-post. |
 | NFR-03 | Money precision: integer minor units only, exact 2 decimal places per currency, no floating point in Java or TypeScript money handling. |
-| NFR-04 | Boundaries: proof kernel has no Spring, JDBC, JSON, web, or currency logic; ledger domain has no Spring, JDBC, JSON, or HTTP; frontend talks only to HTTP. |
+| NFR-04 | Boundaries: LedgerLaws is plain Java with JML and has no Spring, JDBC, JSON, web, or currency logic; ledger domain has no Spring, JDBC, JSON, or HTTP; frontend talks only to HTTP. |
 | NFR-05 | Build: Java 21, Maven multi-module build, Spring Boot 3.5 on a REST API, React + TypeScript + Vite built with Node 22, H2 file DB for local use and in-memory DB for tests. |
 | NFR-06 | Security: test money only, no secrets, no external calls or CDNs at run time, bind to localhost by default, validate input, no stack traces in API errors, safe React text rendering. |
 | NFR-07 | Usability and accessibility: clear labels, keyboard-friendly controls, visible focus, high contrast, layout works from 360 px upward, test-money label shown. |
-| NFR-08 | Operability: repeatable local run and test commands documented in the runbook, simple reset of demo data, OpenJML check script with recorded results. |
+| NFR-08 | Operability: repeatable local run and test commands documented in the runbook, simple reset of demo data, OpenJML check script for LedgerLaws with recorded results. |
 | NFR-09 | Performance: local demo responds within 1 second for normal operations on a small ledger (up to 1,000 accounts and 10,000 transfers). |
-| NFR-10 | Honest claims: UI and docs state that the proof shows only the arithmetic equality and does not prove overdraft, security, or compliance. |
+| NFR-10 | Honest claims: UI and docs state that OpenJML checks only the stated code contracts and does not prove SQL, HTTP, concurrency, idempotency, security, or compliance. Transactions are verified from the append-only ledger. |
 
 ## 6. Requirement-to-test trace table
 
