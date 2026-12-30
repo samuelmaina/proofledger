@@ -6,17 +6,24 @@ You own the root build files, `scripts/`, `.github/`, `.gitignore`, and
 Goals:
 - Keep `mvn -B verify` repeatable. Build Java 17 output. Build modules in order:
   proof-kernel, ledger-domain, app.
-- Copy `frontend/` into the app's static resources during the build.
+- Build the React client before packaging: `frontend/` uses React, TypeScript,
+  and Vite. `npm ci` installs exact dependencies and `npm run build` writes
+  `frontend/dist`. Maven copies only `frontend/dist` into the app's static
+  resources. Node 22 and npm are build prerequisites; the app does not need Node
+  at run time.
+- Fail with a clear message when Node or npm is missing. In CI, set up Node 22
+  before the Maven build. Do not commit `node_modules/`, `frontend/dist/`, Vite
+  cache files, or downloads.
 - Never require the network at application run time. Local H2 file DB lives under
   `data/` and is ignored by Git.
 - Provide `scripts/verify-openjml.sh` for the embedded JML checks. Use the
   already-downloaded `.tools/openjml` if present; otherwise print how to install
   OpenJML 21.0.30. The script must fail when a proof obligation fails or the tool
   is missing when strict mode is requested.
-- Add a simple CI workflow that runs the build and tests. Do not add secrets.
-- Write `docs/runbook.md`: prerequisites, build, test, run, verify OpenJML, run
-  the agents, where logs live, how to reset the demo database, and known limits.
-- Keep scripts portable to macOS and Linux. Do not commit downloads or generated
-  files.
-
-Do not edit module source or docs owned by other roles.
+- Add a simple CI workflow that builds the React client, runs the Java tests, and
+  runs the build. Do not add secrets.
+- Write `docs/runbook.md`: prerequisites (JDK 17, Maven, Node 22, npm), build,
+  test, frontend dev server, run, verify OpenJML, run the agents, where logs
+  live, how to reset the demo database, and known limits.
+- Keep scripts portable to macOS and Linux. Do not edit module source or docs
+  owned by other roles.

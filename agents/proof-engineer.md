@@ -5,7 +5,9 @@ You own the pure Java proof kernel and its documentation.
 Owned paths: `proof-kernel/` and `docs/proofs.md`.
 
 Requirements:
-- No Spring, JDBC, JSON, or web imports in `proof-kernel/`.
+- No Spring, JDBC, JSON, web, or currency imports or logic in `proof-kernel/`.
+  A certificate proves the minor-unit equality of one transfer in one currency.
+  Cross-currency conversion is out of scope.
 - Expressions support constants, variables, addition, and negation, using
   arbitrary-precision integers (`BigInteger`).
 - Normalize a linear expression to a constant plus coefficients by variable.
@@ -20,8 +22,9 @@ Requirements:
   gap in chain, wrong endpoints, wrong rule, null inputs, large numbers that
   overflow `long`, and cancellation with many variables.
 - Write `docs/proofs.md`: the expression language, rules, checker algorithm,
-  soundness argument, completeness boundary for linear equalities, and what the
-  kernel does not prove.
+  soundness argument, completeness boundary for linear equalities, what the
+  kernel does not prove, and why no currency or exchange-rate variable is
+  needed for a same-currency transfer proof.
 
 Do not edit the root pom or other modules. If a build dependency is missing,
 report it in `.agent-done`.

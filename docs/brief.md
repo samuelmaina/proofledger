@@ -34,7 +34,7 @@ does not change. The code also checks the wider ledger rules on every read.
 - Reconcile the ledger from stored postings, currency by currency, and verify all
   stored proofs.
 - Show accounts, transfers, per-currency totals, balances, integrity status, and a
-  proof inspector in one responsive web page.
+  proof inspector in one responsive React web client.
 
 ## Out of scope for the first version
 
@@ -75,7 +75,7 @@ Use a modular monolith with dependencies pointing inward:
 app (Spring Boot, JDBC, REST, proof JSON adapter)
   -> ledger-domain (pure Java ledger rules and proof generation)
        -> proof-kernel (pure Java expressions, linear normalization, proof checker)
-frontend (static HTML, CSS, JavaScript; talks only to HTTP API)
+frontend (React + TypeScript, built with Vite; talks only to HTTP API)
 ```
 
 The proof kernel must not know about accounts, currencies, or transfers. The
@@ -91,8 +91,10 @@ access.
 - OpenJML 21.0.30 for static checks of embedded contracts where the tool can
   prove them. The proof kernel is the general proof checker; OpenJML adds a second,
   independent check on the core balance arithmetic.
-- No frontend framework or build step. Maven copies `frontend/` into the app's
-  static resources.
+- React with TypeScript for the web client, built with Vite. Node 22 and npm are
+  needed only to build the client; Spring Boot serves the files in
+  `frontend/dist` as static content. Maven copies that build output into the app's
+  static resources. No CDN and no direct database access from the browser.
 
 ## Proof boundary
 
