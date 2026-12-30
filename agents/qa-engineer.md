@@ -8,15 +8,27 @@ Write `docs/test-plan.md` with traceability from every requirement in
 
 Add black-box acceptance tests under `tests/` that exercise the built app over
 HTTP. Use only tools already in the project when possible. Cover:
-1. Create accounts and list them.
-2. Valid transfer updates both balances and total stays the same.
-3. Reject overdraft, zero or negative amount, same-account transfer, missing
+1. `GET /api/currencies` returns `KES` and `USD` enabled by default, with `KES` as
+   the default and `decimals = 2` for every entry. A test can also enable another
+   2-decimal ISO currency through configuration.
+2. Create accounts with an omitted currency (defaults to `KES`), explicit `USD`,
+   and another enabled currency. Reject an unknown or disabled currency with 400.
+   List accounts and test the optional `currency` filter.
+3. Valid same-currency transfer updates both balances, keeps the per-currency
+   total unchanged, and includes the currency in the response and postings.
+4. Reject a cross-currency transfer with 400 and prove that no balance changed.
+5. Reject overdraft, zero or negative amount, same-account transfer, missing
    account, and above-limit balance.
-4. Idempotent replay returns the same transfer without a second balance change.
-5. Same idempotency key with a different body returns 409.
-6. Stored proof verifies; a tampered certificate returns valid=false.
-7. Integrity report is ok after valid work.
-8. Concurrent transfers cannot overdraw an account or lose an update.
+6. Idempotent replay returns the same transfer without a second balance change.
+7. Same idempotency key with a different body returns 409.
+8. Stored proof verifies; a tampered certificate returns `valid=false`. A proof
+   has no currency field and covers one transfer in one currency.
+9. Integrity report is ok after valid work. Its totals are per currency, sorted
+   by code, and totals from different currencies are never combined.
+10. Concurrent transfers cannot overdraw an account or lose an update.
+11. The built React client is served at `/`, loads its assets, and uses only the
+    HTTP API. At minimum, check the served HTML and the build artifact; add a
+    browser smoke check if a suitable tool is already available.
 
 Record real results. Report bugs in `.agent-done`; do not fix them yourself.
 If a test needs a build fix, propose it to the Delivery Lead or Platform Engineer.

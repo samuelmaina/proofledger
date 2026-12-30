@@ -47,6 +47,7 @@ own guards and tests. The project will state those limits plainly.
 | **Rules with teeth** | Core balance rules in plain Java with embedded JML contracts, checked with OpenJML where the tool can prove them. |
 | **Multi-currency without shortcuts** | `KES` is the default, `USD` is also enabled, and other 2-decimal ISO currencies can be enabled. One currency per account, no cross-currency transfers, and no hidden exchange rates. |
 | **Clean boundaries** | The proof core knows nothing about accounts or currencies. The ledger domain knows nothing about HTTP or SQL. Spring Boot sits at the edge. |
+| **A typed React client** | The web client uses React and TypeScript, built with Vite. It talks only to the HTTP API and never mixes totals from different currencies. |
 | **A real team workflow** | Ten documented team roles, separate Git branches, small pull requests, independent QA and code review. |
 | **Test-first discipline** | Failing test first for code. Falsifiable check first for docs, design, and reviews. |
 
@@ -54,7 +55,7 @@ own guards and tests. The project will state those limits plainly.
 
 ```text
 ┌─────────────────────────────────────────────┐
-│  Web client: HTML, CSS, JavaScript          │
+│  Web client: React + TypeScript + Vite      │
 └─────────────────────┬───────────────────────┘
                       │ HTTP / JSON
 ┌─────────────────────▼───────────────────────┐
@@ -70,9 +71,10 @@ own guards and tests. The project will state those limits plainly.
 └─────────────────────────────────────────────┘
 ```
 
-Dependencies point one way. The proof core has no Spring, JSON, JDBC, or web
-imports. The ledger domain has no framework imports. The web client talks only to
-the HTTP API.
+Dependencies point one way. The proof core has no Spring, JSON, JDBC, web, or
+currency imports. The ledger domain has no framework imports. The web client
+talks only to the HTTP API. Spring Boot serves the built React files as static
+content; it does not render React on the server.
 
 ## Planned ledger rules
 
@@ -95,8 +97,8 @@ decimal places: 100 minor units equal 1 major unit. No floating point.
 - A retry with the same idempotency key returns the same transfer. It does not
   post twice.
 
-The planned API and its exact request and response shapes are in
-[docs/contracts/api.md](docs/contracts/api.md).
+The planned API and its exact request and response shapes, including the
+currency list, are in [docs/contracts/api.md](docs/contracts/api.md).
 
 ## Roadmap
 
@@ -105,11 +107,12 @@ The planned API and its exact request and response shapes are in
 - [x] Strict test-first rule
 - [x] Public README
 - [x] 2-decimal multi-currency rules: `KES` default, `USD` enabled, other enabled ISO currencies, no cross-currency transfers
+- [x] React + TypeScript frontend stack and currency-aware team briefs
 - [ ] Requirements Analyst PR: testable requirements and acceptance criteria
 - [ ] Solution Architect PR: design, data model, and first architecture decision
 - [ ] Proof Engineer PR: proof kernel and its limits
 - [ ] Backend Engineer PR: ledger rules, API, storage, and integration tests
-- [ ] Frontend Engineer PR: accounts, transfers, integrity status, proof inspector
+- [ ] Frontend Engineer PR: React and TypeScript client for accounts, transfers, per-currency integrity, and the proof inspector
 - [ ] Platform Engineer PR: build, OpenJML check script, and run guide
 - [ ] QA PR: acceptance tests against the merged app
 - [ ] Code Reviewer PR: independent review notes and fixes
@@ -145,6 +148,7 @@ Read the rules in [AGENTS.md](AGENTS.md) and the Git workflow in
 | [#1](https://github.com/samuelmaina/proofledger/pull/1) | Strict test-first rule for code and non-code work | Merged |
 | [#2](https://github.com/samuelmaina/proofledger/pull/2) | Public README and repo map | Merged |
 | [#3](https://github.com/samuelmaina/proofledger/pull/3) | 2-decimal multi-currency rules: `KES` default, `USD` enabled, other ISO currencies configurable | Merged |
+| [#4](https://github.com/samuelmaina/proofledger/pull/4) | React frontend stack, currency list endpoint, and currency-aware role briefs | Merged |
 
 Each PR says what changed, what check was missing before, what check passes after,
 and what a reviewer should question.
@@ -155,8 +159,13 @@ and what a reviewer should question.
 - **Backend:** Spring Boot 3.5, Spring JDBC, H2
 - **Proofs:** pure Java proof checker with exact integers, OpenJML contracts on
   balance arithmetic
-- **Frontend:** static HTML, CSS, and JavaScript. No framework or build step.
-- **Tests:** JUnit 5 and HTTP-level tests
+- **Frontend:** React and TypeScript, built with Vite. Node 22 is needed only to
+  build the client. Spring Boot serves the built files from `frontend/dist`; the
+  browser never talks to the database.
+- **Tests:** JUnit 5 and HTTP-level tests. Frontend logic gets Vitest and React
+  Testing Library tests; build and browser smoke checks cover the served client.
+- **Money display:** every currency shows 2 decimal places. `KES` shows as `KSh`,
+  `USD` shows as `$`, and other enabled currencies show their ISO code.
 
 ## Scope and limits
 

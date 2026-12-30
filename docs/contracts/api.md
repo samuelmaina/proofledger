@@ -13,6 +13,24 @@ account creation means `KES`. An unknown or disabled currency is rejected with
 All error responses use Spring `ProblemDetail` JSON with at least `status`, `title`,
 and `detail`. Base path: `/api`.
 
+## Currencies
+
+`GET /api/currencies` returns the enabled currencies for the UI selectors:
+
+```json
+{
+  "defaultCurrency": "KES",
+  "currencies": [
+    { "code": "KES", "decimals": 2 },
+    { "code": "USD", "decimals": 2 }
+  ]
+}
+```
+
+`currencies` is sorted by code and includes the default currency. `KES` and `USD`
+are enabled by default. Other enabled 2-decimal ISO 4217 codes appear in the same
+shape. `decimals` is always `2` in the first version.
+
 ## Accounts
 
 `POST /api/accounts`

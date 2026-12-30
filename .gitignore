@@ -3,6 +3,12 @@ target/
 *.class
 *.log
 
+# Frontend dependencies and build output
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
 # Local databases and runtime data
 data/
 *.mv.db
