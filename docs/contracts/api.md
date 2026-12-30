@@ -1,7 +1,16 @@
 # HTTP API contract (first version)
 
-All money fields are integer minor units (cents for the test USD label). All
-error responses use Spring `ProblemDetail` JSON with at least `status`, `title`,
+All money fields are integer minor units. Every enabled currency uses exactly 2
+decimal places: 100 minor units equal 1 major unit. Example: `2500` means `USD
+25.00` or `KES 25.00`. Never send a decimal amount to the API.
+
+Currencies are uppercase ISO 4217 three-letter codes. `KES` is the default
+currency. `USD` is also enabled by default. Other valid ISO 4217 codes that use 2
+decimal places can be enabled through configuration. A missing currency on
+account creation means `KES`. An unknown or disabled currency is rejected with
+`400`.
+
+All error responses use Spring `ProblemDetail` JSON with at least `status`, `title`,
 and `detail`. Base path: `/api`.
 
 ## Accounts
@@ -9,18 +18,25 @@ and `detail`. Base path: `/api`.
 `POST /api/accounts`
 
 ```json
-{ "name": "Ada Wallet", "openingBalanceMinor": 10000 }
+{ "name": "Ada Wallet", "currency": "KES", "openingBalanceMinor": 10000 }
 ```
 
-Rules: `name` is 1 to 80 characters after trim; `openingBalanceMinor` is 0 to
-1,000,000,000,000. Returns `201` with an account:
+Rules: `name` is 1 to 80 characters after trim; `currency`, when present, is an
+enabled 3-letter code; `openingBalanceMinor` is 0 to 1,000,000,000,000 minor
+units. `currency` is optional and defaults to `KES`. Returns `201` with an
+account:
 
 ```json
-{ "id": 1, "name": "Ada Wallet", "openingBalanceMinor": 10000,
-  "balanceMinor": 10000, "version": 0, "createdAt": "2026-12-30T08:00:00Z" }
+{
+  "id": 1, "name": "Ada Wallet", "currency": "KES",
+  "openingBalanceMinor": 10000, "balanceMinor": 10000,
+  "version": 0, "createdAt": "2026-12-30T08:00:00Z"
+}
 ```
 
-`GET /api/accounts` returns an array ordered by `id`.
+`GET /api/accounts` returns an array ordered by `id`. An optional query parameter
+`currency=USD` returns only accounts in that enabled currency; an unknown or
+disabled value returns `400`.
 
 ## Transfers
 
@@ -31,17 +47,20 @@ and body:
 { "sourceAccountId": 1, "destinationAccountId": 2, "amountMinor": 2500 }
 ```
 
-Rules: source and destination exist, are different, and amount is 1 to
-1,000,000,000,000. The source must have enough balance. The destination balance
-after the transfer must stay at or below 1,000,000,000,000.
+Rules: source and destination exist, are different, use the same enabled
+currency, and amount is 1 to 1,000,000,000,000 minor units. A transfer does not
+take a currency field: its currency is the shared currency of its two accounts. A
+cross-currency transfer is rejected with `400`. The source must have enough
+balance. The destination balance after the transfer must stay at or below
+1,000,000,000,000 minor units.
 
 Returns `201` for a new transfer, `200` for an idempotent replay. Body:
 
 ```json
 {
   "id": 1, "sourceAccountId": 1, "destinationAccountId": 2,
-  "amountMinor": 2500, "createdAt": "2026-12-30T08:00:00Z",
-  "replayed": false,
+  "currency": "KES", "amountMinor": 2500,
+  "createdAt": "2026-12-30T08:00:00Z", "replayed": false,
   "postings": [
     { "accountId": 2, "direction": "DEBIT", "amountMinor": 2500 },
     { "accountId": 1, "direction": "CREDIT", "amountMinor": 2500 }
@@ -49,12 +68,15 @@ Returns `201` for a new transfer, `200` for an idempotent replay. Body:
 }
 ```
 
-`GET /api/transfers` returns transfers newest first, without `postings` or
-`replayed`. `GET /api/transfers/{id}` returns one transfer in the same shape as
+An idempotent replay must match the stored source account, destination account,
+and amount. The currency follows from those accounts. `GET /api/transfers`
+returns transfers newest first, without `postings` or `replayed`, and includes
+`currency`. `GET /api/transfers/{id}` returns one transfer in the same shape as
 the create response. Unknown id returns `404`.
 
-Error statuses: `400` invalid input, `404` missing account, `409` idempotency
-conflict, `422` insufficient funds or balance limit, `500` unexpected failure.
+Error statuses: `400` invalid input, unknown or disabled currency, or
+cross-currency transfer; `404` missing account; `409` idempotency conflict; `422`
+insufficient funds or balance limit; `500` unexpected failure.
 
 ## Proofs
 
@@ -66,7 +88,14 @@ Unused fields are omitted.
 {
   "title": "A transfer keeps the combined balance unchanged",
   "explanation": "total_after = ((total_before + amount) + -amount) = total_before",
-  "claim": { "left": { "op": "add", "left": {"op":"add", "left":{"op":"var","name":"total_before"}, "right":{"op":"var","name":"amount"}}, "right": {"op":"neg","operand":{"op":"var","name":"amount"}} }, "right": {"op":"var","name":"total_before"} },
+  "claim": {
+    "left": {
+      "op": "add",
+      "left": { "op": "add", "left": { "op": "var", "name": "total_before" }, "right": { "op": "var", "name": "amount" } },
+      "right": { "op": "neg", "operand": { "op": "var", "name": "amount" } }
+    },
+    "right": { "op": "var", "name": "total_before" }
+  },
   "steps": [
     { "rule": "ARITHMETIC", "equation": { "left": {}, "right": {} } }
   ]
@@ -77,6 +106,10 @@ Rules: `ARITHMETIC` accepts an equation whose two sides have the same normal
 form over integer linear expressions. `REFLEXIVITY` accepts identical sides.
 Steps must chain: the first step starts at `claim.left`, each later step starts
 at the previous step's right side, and the last step ends at `claim.right`.
+
+Certificates have no currency field. They prove the minor-unit arithmetic of one
+transfer in the shared currency of its two accounts. They do not prove an exchange
+rate or a cross-currency conversion.
 
 `GET /api/transfers/{id}/proof` returns the stored certificate. Unknown transfer
 or proof returns `404`.
@@ -91,12 +124,21 @@ A malformed certificate returns `valid: false`; malformed JSON returns `400`.
 
 ## Integrity
 
-`GET /api/integrity` returns:
+`GET /api/integrity` reconciles each currency separately and returns:
 
 ```json
 {
-  "ok": true, "totalOpeningBalanceMinor": 20000, "totalBalanceMinor": 20000,
-  "accountsChecked": 2, "transfersChecked": 1, "certificatesChecked": 1,
+  "ok": true,
+  "totals": [
+    { "currency": "KES", "totalOpeningBalanceMinor": 150000, "totalBalanceMinor": 150000 },
+    { "currency": "USD", "totalOpeningBalanceMinor": 20000, "totalBalanceMinor": 20000 }
+  ],
+  "accountsChecked": 3, "transfersChecked": 1, "certificatesChecked": 1,
   "problems": []
 }
 ```
+
+`totals` has one entry per currency that has at least one account, sorted by
+currency code. `ok` is true only when every currency total, account balance,
+transfer, and stored proof passes its check. Totals in different currencies are
+never added together.

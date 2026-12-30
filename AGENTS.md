@@ -8,17 +8,20 @@ The Delivery Lead coordinates. Each specialist role has one instruction file in
 
 1. Use test money only. Do not connect to banks, payment rails, or real customer data.
 2. Money is an integer number of minor units. No floating point for money.
-3. Every transfer must keep these rules true:
-   - the sum of all balances equals the sum of all opening balances;
+3. Every enabled currency uses exactly 2 decimal places: 100 minor units equal 1 major unit. `KES` is the default currency; `USD` is also enabled by default. Other valid ISO 4217 currencies with 2 decimal places can be enabled through configuration.
+4. Each account has one currency. A transfer is allowed only between accounts with the same currency. Reject a cross-currency transfer. There is no foreign exchange in the first version.
+5. Every transfer must keep these rules true:
+   - for each currency, the sum of balances equals the sum of opening balances of accounts in that currency;
+   - totals in different currencies are never added or compared;
    - every account balance is derived from its opening balance and postings;
    - a credit never makes its account balance negative;
    - every posted transfer has debit total equal to credit total.
-4. The proof kernel and ledger domain have no Spring or database imports.
-5. Production rules live in code, not only in documents. Add a test for each rule.
-6. Never weaken a proof check, a test, or a database constraint to make a check pass.
-7. Do not edit another role's owned paths. Write a proposal in `docs/proposals/` instead.
-8. Never commit to `main`. Work in your own worktree and branch.
-9. Do not claim a check passed unless you ran it and saw the result.
+6. The proof kernel and ledger domain have no Spring or database imports. The proof kernel also has no currency logic.
+7. Production rules live in code, not only in documents. Add a test for each rule.
+8. Never weaken a proof check, a test, or a database constraint to make a check pass.
+9. Do not edit another role's owned paths. Write a proposal in `docs/proposals/` instead.
+10. Never commit to `main`. Work in your own worktree and branch.
+11. Do not claim a check passed unless you ran it and saw the result.
 
 ## Test-first rule (strict)
 
