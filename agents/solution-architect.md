@@ -16,9 +16,16 @@ Write:
    integrity checks. Explain why balances are a cache of postings.
 5. Transaction and locking approach for a transfer, including idempotency and
    cross-currency rejection.
-6. How the proof certificate is built, stored, checked, and exposed.
-7. Failure modes and limits of the design. State clearly what is not proved.
-8. An ADR in `docs/adr/0001-modular-monolith.md` with context, decision,
+6. How code-correctness proofs work: JML contracts on `LedgerLaws`, checked
+   with OpenJML. State that proofs are for code correctness only, not each
+   transaction, and that there is no proof certificate or proof endpoint.
+7. How the append-only ledger verifies transactions: insert-only transfers and
+   ledger entries, derived balances, per-currency reconciliation, and why no
+   update or delete paths exist. Explain that `2.25` major units equals `225`
+   minor units and all contracts use integer minor units.
+8. Failure modes and limits of the design. State clearly what is not proved by
+   OpenJML and what is covered by code tests and constraints.
+9. An ADR in `docs/adr/0001-modular-monolith.md` with context, decision,
    alternatives, and consequences. Record the React + TypeScript + Vite build
    boundary and how `frontend/dist` reaches Spring Boot.
 

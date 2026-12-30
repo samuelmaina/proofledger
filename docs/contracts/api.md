@@ -11,7 +11,10 @@ account creation means `KES`. An unknown or disabled currency is rejected with
 `400`.
 
 All error responses use Spring `ProblemDetail` JSON with at least `status`, `title`,
-and `detail`. Base path: `/api`.
+and `detail`. Base path: `/api`. Transfers and ledger entries are append-only:
+the API has no update or delete endpoints. A transfer is verified from its
+stored append-only entries and per-currency reconciliation. There is no
+per-transfer proof certificate.
 
 ## Currencies
 
@@ -87,58 +90,18 @@ Returns `201` for a new transfer, `200` for an idempotent replay. Body:
 ```
 
 An idempotent replay must match the stored source account, destination account,
-and amount. The currency follows from those accounts. `GET /api/transfers`
-returns transfers newest first, without `postings` or `replayed`, and includes
-`currency`. `GET /api/transfers/{id}` returns one transfer in the same shape as
-the create response. Unknown id returns `404`.
+and amount. The currency follows from those accounts. A new transfer appends one
+`DEBIT` entry to the destination and one `CREDIT` entry to the source in the
+shared currency. There is no update or delete path for transfers or entries.
+`GET /api/transfers` returns transfers newest first, without `postings` or
+`replayed`, and includes `currency`. `GET /api/transfers/{id}` returns one
+transfer in the same shape as the create response. Unknown id returns `404`.
 
 Error statuses: `400` invalid input, unknown or disabled currency, or
 cross-currency transfer; `404` missing account; `409` idempotency conflict; `422`
-insufficient funds or balance limit; `500` unexpected failure.
-
-## Proofs
-
-Expressions are trees. `op` is one of `const` (has `value`, a decimal string),
-`var` (has `name`), `add` (has `left`, `right`), or `neg` (has `operand`).
-Unused fields are omitted.
-
-```json
-{
-  "title": "A transfer keeps the combined balance unchanged",
-  "explanation": "total_after = ((total_before + amount) + -amount) = total_before",
-  "claim": {
-    "left": {
-      "op": "add",
-      "left": { "op": "add", "left": { "op": "var", "name": "total_before" }, "right": { "op": "var", "name": "amount" } },
-      "right": { "op": "neg", "operand": { "op": "var", "name": "amount" } }
-    },
-    "right": { "op": "var", "name": "total_before" }
-  },
-  "steps": [
-    { "rule": "ARITHMETIC", "equation": { "left": {}, "right": {} } }
-  ]
-}
-```
-
-Rules: `ARITHMETIC` accepts an equation whose two sides have the same normal
-form over integer linear expressions. `REFLEXIVITY` accepts identical sides.
-Steps must chain: the first step starts at `claim.left`, each later step starts
-at the previous step's right side, and the last step ends at `claim.right`.
-
-Certificates have no currency field. They prove the minor-unit arithmetic of one
-transfer in the shared currency of its two accounts. They do not prove an exchange
-rate or a cross-currency conversion.
-
-`GET /api/transfers/{id}/proof` returns the stored certificate. Unknown transfer
-or proof returns `404`.
-
-`POST /api/proofs/verify` accepts a certificate and returns `200`:
-
-```json
-{ "valid": true, "checkedSteps": 3, "message": "Proof is valid." }
-```
-
-A malformed certificate returns `valid: false`; malformed JSON returns `400`.
+insufficient funds or balance limit; `500` unexpected failure. There are no
+per-transfer proof endpoints; code correctness is checked with JML contracts and
+OpenJML, and transactions are verified from the append-only ledger.
 
 ## Integrity
 
@@ -151,12 +114,12 @@ A malformed certificate returns `valid: false`; malformed JSON returns `400`.
     { "currency": "KES", "totalOpeningBalanceMinor": 150000, "totalBalanceMinor": 150000 },
     { "currency": "USD", "totalOpeningBalanceMinor": 20000, "totalBalanceMinor": 20000 }
   ],
-  "accountsChecked": 3, "transfersChecked": 1, "certificatesChecked": 1,
+  "accountsChecked": 3, "transfersChecked": 1,
   "problems": []
 }
 ```
 
 `totals` has one entry per currency that has at least one account, sorted by
-currency code. `ok` is true only when every currency total, account balance,
-transfer, and stored proof passes its check. Totals in different currencies are
-never added together.
+currency code. `ok` is true only when every currency total, account balance, and
+journal rule passes its check against the append-only entries. Totals in
+different currencies are never added together.

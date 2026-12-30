@@ -15,8 +15,10 @@ The Delivery Lead coordinates. Each specialist role has one instruction file in
    - totals in different currencies are never added or compared;
    - every account balance is derived from its opening balance and postings;
    - a credit never makes its account balance negative;
-   - every posted transfer has debit total equal to credit total.
-6. The proof kernel and ledger domain have no Spring or database imports. The proof kernel also has no currency logic.
+   - every posted transfer has debit total equal to credit total;
+   - transfers and ledger entries are append-only, with no update or delete paths;
+   - every account balance equals its opening balance plus its ledger entries.
+6. The ledger domain has no Spring, JDBC, JSON, or HTTP imports. Core balance arithmetic in `LedgerLaws` has no framework or currency logic. It carries JML contracts checked with OpenJML. Proofs apply to code correctness, not to each transaction.
 7. Production rules live in code, not only in documents. Add a test for each rule.
 8. Never weaken a proof check, a test, or a database constraint to make a check pass.
 9. Do not edit another role's owned paths. Write a proposal in `docs/proposals/` instead.
@@ -50,8 +52,8 @@ The owner works test-first in code and check-first in non-code work. This is not
 | Delivery Lead | `agents/delivery-lead.md` | `README.md`, `docs/plan.md`, integration merges |
 | Requirements Analyst | `agents/requirements-analyst.md` | `docs/requirements.md` |
 | Solution Architect | `agents/solution-architect.md` | `docs/design.md`, `docs/adr/` |
-| Proof Engineer | `agents/proof-engineer.md` | `proof-kernel/`, `docs/proofs.md` |
-| Backend Engineer | `agents/backend-engineer.md` | `ledger-domain/`, `app/` |
+| Proof Engineer | `agents/proof-engineer.md` | `ledger-domain/src/main/java/dev/proofledger/domain/LedgerLaws.java`, `docs/proofs.md` |
+| Backend Engineer | `agents/backend-engineer.md` | `ledger-domain/` (except `LedgerLaws.java`), `app/` |
 | Frontend Engineer | `agents/frontend-engineer.md` | `frontend/` |
 | QA Engineer | `agents/qa-engineer.md` | `tests/`, `docs/test-plan.md` |
 | Security and Compliance Reviewer | `agents/security-compliance-reviewer.md` | `docs/risk-review.md`, `SECURITY.md` |

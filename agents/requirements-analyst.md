@@ -20,9 +20,11 @@ Use plain words. Include rules for:
 - currencies: `KES` default, `USD` enabled by default, other enabled 2-decimal
   ISO 4217 codes, one currency per account, same-currency transfers only, no FX;
 - per-currency conservation and integrity totals;
-- overdraft, idempotency, proof validity and its limits, ledger reconciliation,
-  and clear error messages;
+- overdraft, idempotency, append-only ledger verification, OpenJML
+  code-correctness proof scope and limits, ledger reconciliation, and clear
+  error messages;
 - the React web client: currency selectors, 2-decimal input, per-currency totals,
-  destination filtering by currency, and proof inspector behavior.
+  destination filtering by currency, transfer verification, and integrity
+  behavior. There is no per-transfer proof certificate or proof inspector.
 
 Do not promise real-money safety, legal compliance, or production readiness.
