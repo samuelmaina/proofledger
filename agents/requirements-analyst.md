@@ -14,6 +14,15 @@ Write:
 6. A requirement-to-test table that QA can fill in later.
 7. Open questions, each with a proposed default answer.
 
-Use plain words. Include rules for money precision, overdraft, idempotency,
-proof validity, ledger reconciliation, and clear error messages. Do not promise
-real-money safety, legal compliance, or production readiness.
+Use plain words. Include rules for:
+- money precision: integer minor units, exactly 2 decimal places for every
+  enabled currency;
+- currencies: `KES` default, `USD` enabled by default, other enabled 2-decimal
+  ISO 4217 codes, one currency per account, same-currency transfers only, no FX;
+- per-currency conservation and integrity totals;
+- overdraft, idempotency, proof validity and its limits, ledger reconciliation,
+  and clear error messages;
+- the React web client: currency selectors, 2-decimal input, per-currency totals,
+  destination filtering by currency, and proof inspector behavior.
+
+Do not promise real-money safety, legal compliance, or production readiness.
