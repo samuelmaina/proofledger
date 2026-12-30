@@ -13,13 +13,13 @@ Read `AGENTS.md`, `docs/brief.md`, `docs/contracts/api.md`, and `docs/design.md`
 - No server-side rendering, no CDN, and no direct database access.
 - Do not commit `node_modules/`, `frontend/dist/`, or Vite cache files.
 - Use Vitest and React Testing Library for money parsing, destination filtering,
-  and proof verifier states.
+  idempotency key handling, and integrity states.
 
 ## Required behavior
 - Header with the ProofLedger name and a clear "Test money only" label.
-- Summary area: one total per currency, account count, transfer count, proof
-  count, and a live integrity badge from `GET /api/integrity`. Never add totals
-  from different currencies into one number.
+- Summary area: one total per currency, account count, transfer count, and a live
+  integrity badge from `GET /api/integrity`. Never add totals from different
+  currencies into one number.
 - Load enabled currencies from `GET /api/currencies`. The account form defaults
   to `defaultCurrency` (`KES`) and also offers `USD` and any other enabled
   currency.
@@ -34,10 +34,12 @@ Read `AGENTS.md`, `docs/brief.md`, `docs/contracts/api.md`, and `docs/design.md`
   cross-currency transfer. Generate an `Idempotency-Key` per attempt, send it as
   a header, and keep the same key for a retry after a network error. Use a new
   key when the user changes the request.
-- Transfer activity list. A "View proof" action opens a proof inspector.
-- Proof inspector: human-readable equation steps, rule names, verification status
-  from the server, and an editable JSON textarea with a "Verify proof" button
-  that calls `POST /api/proofs/verify`. Show invalid proofs clearly.
+- Transfer activity list. Show the two ledger entries for a transfer: one DEBIT
+  to destination and one CREDIT to source. Mark replayed responses clearly.
+- Verification view: show that the transaction is recorded in the append-only
+  ledger and that integrity is derived from opening balances plus ledger entries.
+  There is no per-transfer proof certificate and no proof inspector. Do not
+  call proof endpoints.
 - Refresh all data after a change. Render server text as React text nodes; do not
   use raw HTML insertion.
 - Accessible labels, keyboard-friendly controls, visible focus, high contrast,
@@ -46,6 +48,7 @@ Read `AGENTS.md`, `docs/brief.md`, `docs/contracts/api.md`, and `docs/design.md`
 The API uses integer minor units for every currency, with exactly 2 decimal
 places. Do not use floating point for money conversion.
 
-Never claim the proof proves more than the arithmetic equality. The copy should
-say: "The proof shows that the combined balance of the two accounts in that
-currency is unchanged." Do not call real financial services or use CDNs.
+Never claim a proof certificate for a transaction. The copy should say: "Core
+balance math is checked with JML contracts and OpenJML. Each transaction is
+verified from the append-only ledger." Do not call real financial services or use
+CDNs.

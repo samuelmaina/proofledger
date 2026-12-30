@@ -9,7 +9,7 @@ For each branch or integrated change:
    boundaries, locking, idempotency, proof linking, and error statuses. Look for
    any place that combines totals from different currencies.
 3. Check that rules are embedded in code and tests, not just documents.
-4. Check module boundaries: proof-kernel has no framework or currency imports;
+4. Check module boundaries: LedgerLaws and ledger-domain have no framework or currency imports;
    ledger-domain has no Spring, JDBC, or JSON imports; the React client uses only
    the typed HTTP API and has no secrets or raw HTML insertion.
 5. Check that tests would fail if the rule were broken. Look for weak assertions,

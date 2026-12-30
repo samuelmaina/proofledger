@@ -29,19 +29,25 @@ does not change. The code also checks the wider ledger rules on every read.
 - Require an `Idempotency-Key` on each transfer. A retry with the same key and
   same body returns the original transfer. The same key with a different body is
   a conflict.
-- Generate one proof certificate for each posted transfer.
-- Verify a submitted proof certificate and return a clear valid or invalid result.
-- Reconcile the ledger from stored postings, currency by currency, and verify all
-  stored proofs.
-- Show accounts, transfers, per-currency totals, balances, integrity status, and a
-  proof inspector in one responsive React web client.
+- Record each transfer with append-only ledger entries: one DEBIT to the
+  destination and one CREDIT to the source for the same amount in the shared
+  currency. The code has no update or delete path for transfers or entries.
+- Derive each account balance from its opening balance plus its ledger entries.
+- Check the code itself: write core balance arithmetic in plain Java with JML
+  contracts and check the contracts with OpenJML. Proofs apply to code
+  correctness, not to each transaction. No per-transfer proof certificate.
+- Reconcile the ledger from append-only entries, currency by currency, and
+  verify journal rules, balances, and idempotency records.
+- Show accounts, transfers, per-currency totals, balances, integrity status, and
+  transfer verification in one responsive React web client.
 
 ## Out of scope for the first version
 
 Real money, bank connections, foreign exchange, currency conversion, currency
-decimal places other than 2, loans, interest, user accounts, roles, production
-deployment, and regulatory certification. The security review must list these
-gaps before any real-money use.
+decimal places other than 2, per-transaction proof certificates, loans,
+interest, user accounts, roles, production deployment, and regulatory
+certification. The security review must list these gaps before any real-money
+use.
 
 ## Required properties
 
@@ -62,49 +68,62 @@ units of that currency, and `delta(p)` be `+amount` for a DEBIT posting and
    different currencies are never added or compared.
 6. **Overdraft rule:** a CREDIT posting is accepted only when the account balance
    before it is at least the amount.
-7. **Proof rule:** a proof certificate is valid only when every step follows by
-   the stated rule and the steps link the first expression to the claim.
-8. **Atomicity rule:** a transfer's balance changes, postings, transfer row, and
-   proof row commit together or not at all.
+7. **Code-correctness rule:** core balance arithmetic is written in plain Java
+   with JML contracts and checked with OpenJML. OpenJML proves the stated
+   contracts over integer minor units. Proofs are for code correctness, not for
+   each transaction.
+8. **Atomicity rule:** a transfer's transfer row and ledger entries commit
+   together or not at all. A failed transfer adds no entries and changes no
+   balance.
+9. **Append-only rule:** transfers and ledger entries are insert-only. The code
+   has no update or delete path for them. Balances and per-currency totals are
+   derived from opening balances plus ledger entries.
+10. **Idempotency rule:** an `Idempotency-Key` is unique. The same key and same
+    request return the original transfer and never add entries twice. The same
+    key with a different request is rejected.
 
 ## Architecture direction
 
 Use a modular monolith with dependencies pointing inward:
 
 ```text
-app (Spring Boot, JDBC, REST, proof JSON adapter)
-  -> ledger-domain (pure Java ledger rules and proof generation)
-       -> proof-kernel (pure Java expressions, linear normalization, proof checker)
+app (Java 21, Spring Boot REST API, JDBC, H2)
+  -> ledger-domain (pure Java ledger rules, append-only entry rules, JML contracts)
 frontend (React + TypeScript, built with Vite; talks only to HTTP API)
 ```
 
-The proof kernel must not know about accounts, currencies, or transfers. The
-ledger domain must not know about HTTP, JSON, SQL, or Spring. The app is the only
-module that knows Spring and the database. The frontend has no direct database
-access.
+The ledger domain must not know about HTTP, JSON, SQL, or Spring. Core balance
+arithmetic lives in a plain Java class with JML contracts and has no framework
+or currency logic. OpenJML checks those contracts. The app is the only module
+that knows Spring and the database. The frontend has no direct database access.
 
 ## Technology choices for the first version
 
 - Java 21 language level, Maven multi-module build, Spring Boot 3.5.16 REST backend.
 - H2 file database for local use, in-memory H2 for tests.
 - JUnit 5 for tests.
-- OpenJML 21.0.30 for static checks of embedded contracts where the tool can
-  prove them. The proof kernel is the general proof checker; OpenJML adds a second,
-  independent check on the core balance arithmetic.
+- OpenJML 21.0.30 to check JML contracts on the core balance arithmetic in
+  ledger code. These proofs cover code correctness only, not each transaction.
 - React with TypeScript for the web client, built with Vite. Node 22 and npm are
   needed only to build the client; Spring Boot serves the files in
   `frontend/dist` as static content. Maven copies that build output into the app's
   static resources. No CDN and no direct database access from the browser.
 
-## Proof boundary
+## Code-correctness boundary
 
-The proof kernel proves linear equalities over integers for all inputs. It does
-not prove inequalities. The non-overdraft rule is a guarded rule in code and is
-checked by tests; it becomes a proved obligation only where the embedded contract
-and OpenJML can establish it. Do not describe an equality proof as proof of the
-overdraft rule.
+Proofs apply to the code, not to individual transactions. Each transfer is
+verified from the append-only ledger: the integrity check recomputes balances and
+per-currency totals from opening balances plus ledger entries, checks the journal
+rules, and checks for negative balances.
 
-A transfer proof is stated in the minor units of one currency. Because the source
-and destination must share a currency and no conversion happens, the proof needs
-no exchange rate and no currency variable. There is no proof of cross-currency
-arithmetic in the first version.
+JML contracts and OpenJML check only the arithmetic statements written on the
+core ledger code, over integer minor units. They do not prove SQL constraints,
+transactions, concurrency, idempotency, HTTP handling, or the React client. Those
+rules are enforced by code guards and tests. Do not describe an OpenJML result as
+proof of the whole system.
+
+All enabled currencies use exactly 2 decimal places, so amounts are whole minor
+units: `2.25` major units equals `225` minor units. Core arithmetic and its
+contracts use these integers. Because source and destination must share one
+currency and no conversion happens, no exchange-rate arithmetic is needed or
+proved. Cross-currency transfers are rejected by code and tests.
