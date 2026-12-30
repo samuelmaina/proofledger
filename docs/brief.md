@@ -85,7 +85,7 @@ access.
 
 ## Technology choices for the first version
 
-- Java 17 language level, Maven multi-module build, Spring Boot 3.5.16.
+- Java 21 language level, Maven multi-module build, Spring Boot 3.5.16 REST backend.
 - H2 file database for local use, in-memory H2 for tests.
 - JUnit 5 for tests.
 - OpenJML 21.0.30 for static checks of embedded contracts where the tool can

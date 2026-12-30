@@ -4,7 +4,7 @@ You own the root build files, `scripts/`, `.github/`, `.gitignore`, and
 `docs/runbook.md`.
 
 Goals:
-- Keep `mvn -B verify` repeatable. Build Java 17 output. Build modules in order:
+- Keep `mvn -B verify` repeatable. Build Java 21 output. Build modules in order:
   proof-kernel, ledger-domain, app.
 - Build the React client before packaging: `frontend/` uses React, TypeScript,
   and Vite. `npm ci` installs exact dependencies and `npm run build` writes
@@ -22,7 +22,7 @@ Goals:
   is missing when strict mode is requested.
 - Add a simple CI workflow that builds the React client, runs the Java tests, and
   runs the build. Do not add secrets.
-- Write `docs/runbook.md`: prerequisites (JDK 17, Maven, Node 22, npm), build,
+- Write `docs/runbook.md`: prerequisites (JDK 21, Maven, Node 22, npm), build,
   test, frontend dev server, run, verify OpenJML, run the agents, where logs
   live, how to reset the demo database, and known limits.
 - Keep scripts portable to macOS and Linux. Do not edit module source or docs

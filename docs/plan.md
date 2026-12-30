@@ -16,7 +16,7 @@ dependencies.
 | Solution Architect | Design and first ADR | `agent/solution-architect/design` | `docs/design.md`, `docs/adr/0001-modular-monolith.md` |
 | Proof Engineer | Pure Java proof kernel | `agent/proof-engineer/proof-kernel` | `proof-kernel/`, `docs/proofs.md` |
 | Backend Engineer | Ledger domain, API, database | `agent/backend-engineer/ledger-app` | `ledger-domain/`, `app/` |
-| Frontend Engineer | Static web client | `agent/frontend-engineer/web-client` | `frontend/` |
+| Frontend Engineer | React web client | `agent/frontend-engineer/web-client` | `frontend/` |
 | Security and Compliance Reviewer | Threat and claim review | `agent/security-compliance-reviewer/risk-review` | `docs/risk-review.md`, `SECURITY.md` |
 | Platform Engineer | Build, OpenJML script, CI, runbook | `agent/platform-engineer/build` | root build files, `scripts/`, `docs/runbook.md` |
 | QA Engineer | Acceptance tests against the merged app | after integration | `tests/`, `docs/test-plan.md` |
