@@ -28,7 +28,7 @@ def plain_text(raw: bytes) -> str:
     return text
 
 
-def drain(fd: int, seconds: float, buf: bytearray) -> None:
+def drain(fd: int, seconds: float, buf: bytearray, sink=None) -> None:
     end = time.time() + seconds
     while time.time() < end:
         ready, _, _ = select.select([fd], [], [], 0.25)
@@ -41,6 +41,9 @@ def drain(fd: int, seconds: float, buf: bytearray) -> None:
         if not chunk:
             return
         buf.extend(chunk)
+        if sink is not None:
+            sink.write(chunk)
+            sink.flush()
 
 
 def main() -> int:
@@ -62,25 +65,25 @@ def main() -> int:
         os.execvp("freebuff", ["freebuff", "--trust-agents"])
 
     buf = bytearray()
-    raw = bytearray()
     exit_code = 0
     model_choice_steps = 0
     tail = ""
+    raw_sink = raw_path.open("wb")
     try:
-        drain(fd, 4.0, buf)
+        drain(fd, 4.0, buf, raw_sink)
+        raw_sink.write(b"\n[[PROMPT]] " + prompt.encode("utf-8") + b"\n")
+        raw_sink.flush()
         os.write(fd, b"\x1b[200~" + prompt.encode("utf-8") + b"\x1b[201~\r")
         started = time.time()
         while time.time() - started < timeout:
-            drain(fd, 0.5, buf)
-            raw.extend(buf)
+            drain(fd, 0.5, buf, raw_sink)
             tail = (tail + plain_text(bytes(buf)))[-12000:]
             buf.clear()
             # The default model can cost more hours than the account has left.
             # Choose the highlighted cheapest model, then continue the prompt.
-            if "Not enough hours" in tail or "Choose another model" in tail:
-                if model_choice_steps == 0:
-                    os.write(fd, b"\r")
-                    model_choice_steps = 1
+            if model_choice_steps == 0 and ("Not enough hours" in tail or "Choose another model" in tail):
+                os.write(fd, b"\r")
+                model_choice_steps = 1
             elif model_choice_steps == 1 and ("STANDARD" in tail or "Recommended" in tail or "Cheapest" in tail):
                 os.write(fd, b"\r")
                 model_choice_steps = 2
@@ -93,8 +96,7 @@ def main() -> int:
             os.write(fd, b"/exit\r")
         except OSError:
             pass
-        drain(fd, 1.0, buf)
-        raw.extend(buf)
+        drain(fd, 1.0, buf, raw_sink)
     finally:
         try:
             os.kill(pid, signal.SIGTERM)
@@ -104,9 +106,10 @@ def main() -> int:
             os.waitpid(pid, 0)
         except ChildProcessError:
             pass
-        raw_path.write_bytes(bytes(raw))
+        raw_sink.close()
+        raw = raw_path.read_bytes()
         text_path = log_dir / f"{name}.log"
-        text_path.write_text(plain_text(bytes(raw)), encoding="utf-8")
+        text_path.write_text(plain_text(raw), encoding="utf-8")
         print(f"[agent-runner] {name}: log={text_path.relative_to(ROOT)} exit={exit_code}", flush=True)
     return exit_code
 
