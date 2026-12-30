@@ -11,10 +11,19 @@ does not change. The code also checks the wider ledger rules on every read.
 
 ## First version scope
 
-- One ledger with one currency, stored as integer minor units. The web screen
-  labels it as test USD and sends cents to the API.
-- Create accounts with a name and a non-negative opening balance.
-- Transfer a positive amount between two different accounts.
+- One ledger with many currencies. Each account has one currency, stored as an
+  uppercase ISO 4217 three-letter code.
+- Every enabled currency uses exactly 2 decimal places. One major unit is 100
+  minor units, so `2500` minor units means `25.00` in any enabled currency.
+- `KES` (Kenyan shilling, shown as `KSh`) is the default currency. `USD` (US
+  dollar) is also enabled by default. Other valid ISO 4217 currencies with 2
+  decimal places can be enabled through configuration. Currencies are data, not
+  hard-coded branches in the business rules.
+- Create accounts with a name, an enabled currency (default `KES`), and a
+  non-negative opening balance.
+- Transfer a positive amount between two different accounts that use the same
+  currency. Reject a cross-currency transfer. There is no foreign exchange or
+  conversion in the first version.
 - Reject a transfer that would overdraw the source account or exceed the amount
   limit.
 - Require an `Idempotency-Key` on each transfer. A retry with the same key and
@@ -22,32 +31,40 @@ does not change. The code also checks the wider ledger rules on every read.
   a conflict.
 - Generate one proof certificate for each posted transfer.
 - Verify a submitted proof certificate and return a clear valid or invalid result.
-- Reconcile the ledger from stored postings and verify all stored proofs.
-- Show accounts, transfers, balances, integrity status, and a proof inspector in
-  one responsive web page.
+- Reconcile the ledger from stored postings, currency by currency, and verify all
+  stored proofs.
+- Show accounts, transfers, per-currency totals, balances, integrity status, and a
+  proof inspector in one responsive web page.
 
 ## Out of scope for the first version
 
-Real money, bank connections, multi-currency, loans, interest, user accounts,
-roles, production deployment, and regulatory certification. The security review
-must list these gaps before any real-money use.
+Real money, bank connections, foreign exchange, currency conversion, currency
+decimal places other than 2, loans, interest, user accounts, roles, production
+deployment, and regulatory certification. The security review must list these
+gaps before any real-money use.
 
 ## Required properties
 
-Let `opening(a)` be account `a`'s opening balance in minor units, `delta(p)` be
-`+amount` for a DEBIT posting and `-amount` for a CREDIT posting.
+Let `cur(a)` be account `a`'s currency, `opening(a)` its opening balance in minor
+units of that currency, and `delta(p)` be `+amount` for a DEBIT posting and
+`-amount` for a CREDIT posting.
 
 1. **Value rule:** for every account `a`, `balance(a) = opening(a) + sum(delta(p)
    for postings p on a)`. Stored balances are a cache of this value.
 2. **Non-negative rule:** every account balance is at least zero.
 3. **Journal rule:** each transfer has exactly two postings with a positive
-   amount: one DEBIT and one CREDIT for the same amount.
-4. **Conservation rule:** `sum(balance(a)) = sum(opening(a))` for all accounts.
-5. **Overdraft rule:** a CREDIT posting is accepted only when the account balance
+   amount in one currency: one DEBIT and one CREDIT for the same amount.
+4. **Same-currency rule:** both accounts of a transfer have the same enabled
+   currency. Reject a cross-currency transfer. An unknown or disabled currency is
+   rejected when an account is created.
+5. **Currency conservation rule:** for every enabled currency `c`,
+   `sum(balance(a) for cur(a) = c) = sum(opening(a) for cur(a) = c)`. Totals in
+   different currencies are never added or compared.
+6. **Overdraft rule:** a CREDIT posting is accepted only when the account balance
    before it is at least the amount.
-6. **Proof rule:** a proof certificate is valid only when every step follows by
+7. **Proof rule:** a proof certificate is valid only when every step follows by
    the stated rule and the steps link the first expression to the claim.
-7. **Atomicity rule:** a transfer's balance changes, postings, transfer row, and
+8. **Atomicity rule:** a transfer's balance changes, postings, transfer row, and
    proof row commit together or not at all.
 
 ## Architecture direction
@@ -61,9 +78,10 @@ app (Spring Boot, JDBC, REST, proof JSON adapter)
 frontend (static HTML, CSS, JavaScript; talks only to HTTP API)
 ```
 
-The proof kernel must not know about accounts or transfers. The ledger domain
-must not know about HTTP, JSON, SQL, or Spring. The app is the only module that
-knows Spring and the database. The frontend has no direct database access.
+The proof kernel must not know about accounts, currencies, or transfers. The
+ledger domain must not know about HTTP, JSON, SQL, or Spring. The app is the only
+module that knows Spring and the database. The frontend has no direct database
+access.
 
 ## Technology choices for the first version
 
@@ -83,3 +101,8 @@ not prove inequalities. The non-overdraft rule is a guarded rule in code and is
 checked by tests; it becomes a proved obligation only where the embedded contract
 and OpenJML can establish it. Do not describe an equality proof as proof of the
 overdraft rule.
+
+A transfer proof is stated in the minor units of one currency. Because the source
+and destination must share a currency and no conversion happens, the proof needs
+no exchange rate and no currency variable. There is no proof of cross-currency
+arithmetic in the first version.
