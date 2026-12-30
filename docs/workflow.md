@@ -26,11 +26,28 @@
 6. **Tests belong to the owner of the behavior.** QA owns acceptance tests under
    `tests/`; module owners keep unit tests next to their code.
 
+## Test-first work
+
+Code follows red, green, refactor: a failing test first, then the smallest fix,
+then cleanup with the test green. Non-code work follows the same shape: write the
+checklist or falsifiable question first, then produce the artifact and show the
+evidence. Each PR description must name the first failing check and the passing
+check after the change. See `AGENTS.md` for the strict rule.
+
 ## Commit messages
 
 Use `type(scope): why` in the imperative mood. Types: `feat`, `fix`, `test`,
 `docs`, `refactor`, `build`, `chore`, `ci`. Keep each commit buildable when
 possible. Do not use messages like "changes" or "final".
+
+Every commit body names the AI model that did the work, for example:
+
+```text
+AI-Model: DeepSeek V4.1 Flash Efficient
+```
+
+If another model does a task, name that model instead. Do not claim that one
+model did work from another model.
 
 ## Helpers
 
