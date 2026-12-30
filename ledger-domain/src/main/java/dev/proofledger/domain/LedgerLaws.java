@@ -8,8 +8,8 @@ package dev.proofledger.domain;
  * 225 minor units.
  */
 public final class LedgerLaws {
-    public static final long MAX_BALANCE = 1_000_000_000_000L;
-    public static final long MAX_AMOUNT = 1_000_000_000_000L;
+    public static final long MAX_BALANCE = LedgerLimits.MAX_BALANCE;
+    public static final long MAX_AMOUNT = LedgerLimits.MAX_AMOUNT;
 
     private LedgerLaws() {
     }
