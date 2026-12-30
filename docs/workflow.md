@@ -1,0 +1,62 @@
+# Team workflow and Git rules
+
+## Branch model
+
+- `main` holds reviewed, integrated work. Nobody commits directly to `main`.
+- Each task uses a short branch: `agent/<role>/<task>`, for example
+  `agent/proof-engineer/proof-kernel`.
+- Each active agent gets its own Git worktree under `.worktrees/<role>-<task>`.
+  Worktrees share the object database and never share a working folder.
+- Start a branch from current `main`. Rebase your own branch on `main` before you
+  ask for review. Do not rebase a branch that someone else is using.
+- The Delivery Lead integrates with `git merge --no-ff` after review and checks.
+  A merge commit records the handoff. Do not rewrite shared history.
+
+## Concurrent work rules
+
+1. **One writer per path.** The ownership table in `AGENTS.md` is the rule.
+2. **Contracts before code.** Shared types and HTTP shapes live in
+   `docs/contracts/`. Change a contract only with a written proposal in
+   `docs/proposals/`; the architect or lead accepts it before code changes.
+3. **Small changes.** One branch does one job. Keep formatting changes separate.
+4. **No generated files in Git.** Do not commit `target/`, databases, logs, or
+   `.agent-done`.
+5. **No drive-by edits.** If you find a bug outside your paths, write it in your
+   handoff and open an issue or proposal.
+6. **Tests belong to the owner of the behavior.** QA owns acceptance tests under
+   `tests/`; module owners keep unit tests next to their code.
+
+## Commit messages
+
+Use `type(scope): why` in the imperative mood. Types: `feat`, `fix`, `test`,
+`docs`, `refactor`, `build`, `chore`, `ci`. Keep each commit buildable when
+possible. Do not use messages like "changes" or "final".
+
+## Helpers
+
+```bash
+# Make a worktree and branch from main
+scripts/agent-worktree.sh start proof-engineer proof-kernel
+
+# Check a branch before handoff (run inside the agent worktree)
+mvn -B verify
+
+# Remove a clean worktree after its branch is merged
+scripts/agent-worktree.sh clean proof-engineer proof-kernel
+```
+
+## Handoff format
+
+Put this in `.agent-done` in your worktree and in your pull-request text:
+
+```text
+Role:
+Branch and commit:
+What changed:
+Rules added or preserved:
+Checks run and result:
+Open questions or risks:
+```
+
+The Delivery Lead checks the diff, the tests, and the role boundaries before a
+merge. QA and Code Reviewer do not approve their own changes.

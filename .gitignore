@@ -1,0 +1,22 @@
+# Build output
+target/
+*.class
+*.log
+
+# Local databases and runtime data
+data/
+*.mv.db
+*.trace.db
+
+# Tools and agent run files
+.tools/
+.worktrees/
+.agent-runs/
+.agent-done
+.agent-prompt-*.txt
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.iml
