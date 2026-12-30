@@ -4,12 +4,14 @@
 
 [![Status](https://img.shields.io/badge/status-early%20design-f59e0b)](docs/plan.md)
 
-ProofLedger is a small multi-currency fintech ledger built in public. Every
+ProofLedger is a small multi-currency fintech ledger. Its first goal is
+correctness, with safe retries and idempotent transfers at the center. Every
 transfer will carry a machine-checkable proof that the combined balance of its
 two accounts, in one currency, does not change.
 
-**Status: early design.** There is no application code yet. The product brief,
-API contract, team roles, and test-first rules are in place.
+**Status: early build.** The product brief, API contract, team roles, and
+test-first rules are in place. Code is being built test-first, starting with the
+proof kernel.
 
 ## The idea
 
@@ -44,6 +46,21 @@ and database rules have their own guards and tests.
   currency. `KES` is default (shown as `KSh`); `USD` (`$`) is also enabled.
   Other 2-decimal ISO 4217 currencies can be enabled. No floating point.
 
+## Correctness first
+
+Correctness is the main goal of the code. Every rule has a test. No test or proof
+check is weakened to make another check pass. Idempotency is a core correctness
+rule, not an extra:
+
+- Every transfer requires an `Idempotency-Key`.
+- The same key with the same request returns the original transfer and never
+  posts twice.
+- The same key with a different request is rejected, so a key cannot be reused
+  for another transfer.
+- A retry after a timeout or crash cannot double-post. The key check, both
+  account locks, balance changes, postings, transfer row, and proof row all work
+  inside one transaction.
+
 ## Planned rules
 
 - Each account has one currency. Totals in different currencies are never added.
@@ -53,8 +70,6 @@ and database rules have their own guards and tests.
   never makes an account balance negative.
 - A transfer stores its balance changes, postings, and proof together, or not at
   all.
-- A retry with the same idempotency key returns the same transfer and does not
-  post twice.
 
 The API shapes are in [docs/contracts/api.md](docs/contracts/api.md).
 
@@ -68,7 +83,7 @@ paths in [agents/](agents/). Work is test-first, uses small branches, and reache
 
 ## Scope and limits
 
-This is a **test-money demo** for learning and public review. It is not ready
+This is a **test-money demo** for learning and review. It is not ready
 for real money. It will not connect to banks or payment rails, do foreign
 exchange, hold customer data, or claim regulatory approval. A checked proof
 shows that an arithmetic equality holds for all integer inputs. It does not make
@@ -77,8 +92,7 @@ the whole system secure, solvent, or compliant. See
 
 ## About
 
-Built in public by **Samuel Maina**, a software engineer with 4 years of
-experience.
+Built by **Samuel Maina**, a software engineer with 4 years of experience.
 
 - GitHub: [@samuelmaina](https://github.com/samuelmaina)
 - Repository: [samuelmaina/proofledger](https://github.com/samuelmaina/proofledger)
