@@ -20,6 +20,18 @@ The Delivery Lead coordinates. Each specialist role has one instruction file in
 8. Never commit to `main`. Work in your own worktree and branch.
 9. Do not claim a check passed unless you ran it and saw the result.
 
+## Test-first rule (strict)
+
+The owner works test-first in code and check-first in non-code work. This is not optional.
+
+- **Production code:** write one failing test or proof obligation first. Run it and see it fail. Write the smallest code that makes it pass. Refactor with the test green. Do not add production code that no failing test asked for.
+- **Bug fix:** reproduce the bug with a failing test first. Then fix it.
+- **Proof code:** add a false claim, a gap in a chain, or another counterexample first. Confirm that the checker rejects it. Then add the rule that makes the valid case pass.
+- **Database:** add the constraint and a test that a bad row is rejected before the happy path.
+- **Non-code work:** write the checklist, question, or falsifiable claim first. A requirement needs an acceptance test. A design needs a failure mode. A review needs a question that could fail. A runbook needs a command with an expected result. Then write the document and show the evidence.
+- **Every handoff:** list the first failing test or check, the command that showed it fail, and the command that showed it pass. If no test was possible, say why.
+- **Every reviewer:** reject work with no test-first evidence or with tests that would pass when the rule is broken.
+
 ## Reading order for every agent
 
 1. `AGENTS.md`
@@ -45,7 +57,7 @@ The Delivery Lead coordinates. Each specialist role has one instruction file in
 
 ## When you finish your task
 
-1. Run the smallest useful check for your change.
+1. Run the smallest useful check for your change. Show the test-first evidence in `.agent-done`.
 2. Commit your change on your branch with a short message that says why.
 3. Write `.agent-done` in your worktree with your branch, commit, checks, and open questions.
 4. Do not merge your branch. The Delivery Lead merges after review.
