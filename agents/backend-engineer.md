@@ -19,7 +19,7 @@ You own `ledger-domain/` and `app/`. Read `AGENTS.md`, `docs/brief.md`,
 - Unit tests for every ledger rule, including same-currency and cross-currency
   planning, plus the generated proof.
 
-## App (Spring Boot 3.5, JDBC, H2)
+## App (Java 21, Spring Boot 3.5 REST API, JDBC, H2)
 - Use `JdbcClient` or `JdbcTemplate`; no JPA. Create schema with `schema.sql`.
 - Enabled currencies come from configuration. Defaults: `KES` (default account
   currency) and `USD`. Other valid ISO 4217 2-decimal codes can be enabled. Every
