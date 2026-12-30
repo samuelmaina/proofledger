@@ -44,7 +44,7 @@ The owner works test-first in code and check-first in non-code work. This is not
 
 | Role | File | Owned paths |
 |---|---|---|
-| Delivery Lead | `agents/delivery-lead.md` | `docs/plan.md`, integration merges |
+| Delivery Lead | `agents/delivery-lead.md` | `README.md`, `docs/plan.md`, integration merges |
 | Requirements Analyst | `agents/requirements-analyst.md` | `docs/requirements.md` |
 | Solution Architect | `agents/solution-architect.md` | `docs/design.md`, `docs/adr/` |
 | Proof Engineer | `agents/proof-engineer.md` | `proof-kernel/`, `docs/proofs.md` |
