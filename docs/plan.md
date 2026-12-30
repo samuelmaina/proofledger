@@ -14,8 +14,8 @@ dependencies.
 |---|---|---|---|
 | Requirements Analyst | Requirements and acceptance criteria | `agent/requirements-analyst/requirements` | `docs/requirements.md` |
 | Solution Architect | Design and first ADR | `agent/solution-architect/design` | `docs/design.md`, `docs/adr/0001-modular-monolith.md` |
-| Proof Engineer | Pure Java proof kernel | `agent/proof-engineer/proof-kernel` | `proof-kernel/`, `docs/proofs.md` |
-| Backend Engineer | Ledger domain, API, database | `agent/backend-engineer/ledger-app` | `ledger-domain/`, `app/` |
+| Proof Engineer | JML contracts and code-correctness notes | `agent/proof-engineer/jml-contracts` | `LedgerLaws.java`, `docs/proofs.md` |
+| Backend Engineer | Ledger domain, append-only REST API, database | `agent/backend-engineer/ledger-app` | `ledger-domain/`, `app/` |
 | Frontend Engineer | React web client | `agent/frontend-engineer/web-client` | `frontend/` |
 | Security and Compliance Reviewer | Threat and claim review | `agent/security-compliance-reviewer/risk-review` | `docs/risk-review.md`, `SECURITY.md` |
 | Platform Engineer | Build, OpenJML script, CI, runbook | `agent/platform-engineer/build` | root build files, `scripts/`, `docs/runbook.md` |
@@ -37,8 +37,8 @@ dependencies.
 - [x] Scope brief and API contract written by the lead.
 - [ ] Requirements merged.
 - [ ] Design merged.
-- [ ] Proof kernel merged.
-- [ ] Backend merged.
+- [ ] JML contracts and OpenJML checks merged.
+- [ ] Backend merged with append-only ledger and idempotency.
 - [ ] Frontend merged.
 - [ ] Platform and OpenJML checks merged.
 - [ ] Acceptance tests and code review complete.

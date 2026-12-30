@@ -5,7 +5,7 @@ You own the root build files, `scripts/`, `.github/`, `.gitignore`, and
 
 Goals:
 - Keep `mvn -B verify` repeatable. Build Java 21 output. Build modules in order:
-  proof-kernel, ledger-domain, app.
+  ledger-domain, app.
 - Build the React client before packaging: `frontend/` uses React, TypeScript,
   and Vite. `npm ci` installs exact dependencies and `npm run build` writes
   `frontend/dist`. Maven copies only `frontend/dist` into the app's static
@@ -16,10 +16,12 @@ Goals:
   cache files, or downloads.
 - Never require the network at application run time. Local H2 file DB lives under
   `data/` and is ignored by Git.
-- Provide `scripts/verify-openjml.sh` for the embedded JML checks. Use the
-  already-downloaded `.tools/openjml` if present; otherwise print how to install
+- Provide `scripts/verify-openjml.sh` to check the JML contracts in
+  `ledger-domain/src/main/java/dev/proofledger/domain/LedgerLaws.java` with
+  OpenJML 21.0.30. Use `.tools/openjml` if present; otherwise print how to install
   OpenJML 21.0.30. The script must fail when a proof obligation fails or the tool
-  is missing when strict mode is requested.
+  is missing when strict mode is requested. Proofs cover code correctness only;
+  there is no per-transfer proof certificate.
 - Add a simple CI workflow that builds the React client, runs the Java tests, and
   runs the build. Do not add secrets.
 - Write `docs/runbook.md`: prerequisites (JDK 21, Maven, Node 22, npm), build,
