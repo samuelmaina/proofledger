@@ -44,7 +44,7 @@ start_app() {
   LAST_PID="$pid"
   PIDS+=("$pid")
   for _ in $(seq 1 60); do
-    if curl -sf "http://127.0.0.1:$port/api/currencies" >/dev/null 2>&1; then
+    if curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/currencies" | grep -Eq '^(200|401)$'; then
       return 0
     fi
     if ! kill -0 "$pid" 2>/dev/null; then

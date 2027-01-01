@@ -13,7 +13,7 @@ cd .. && tests/run-acceptance.sh      # starts packaged app and runs HTTP accept
 OPENJML_HOME=.tools/openjml scripts/verify-openjml.sh
 ```
 
-`tests/run-acceptance.sh` uses the packaged jar (`app/target/app-0.1.0-SNAPSHOT.jar`),
+`tests/run-acceptance.sh` uses the packaged jar (`app/target/app-0.2.0-SNAPSHOT.jar`),
 starts it on ports 18081 and 18082 with in-memory H2, runs
 `tests/acceptance.py` with the default `KES,USD` config, again with
 `KES,USD,EUR`, and checks that `KES,JPY` fails startup. It needs JDK 21, `curl`,
@@ -77,6 +77,9 @@ and `python3` (standard library only).
 | FR-14 Web client: transfer and idempotency | Vitest destination/key tests; T-FR13/15 client served | `frontend/src/transfer.test.ts`, `frontend/src/App.test.tsx`, `tests/acceptance.py` | PASS (jsdom) |
 | FR-15 Web client: verification and integrity display | Vitest App integrity tests; T-FR13/15 client served | `frontend/src/App.test.tsx`, `tests/acceptance.py` | PASS (jsdom) |
 | FR-16 Web client: read-only admin panel | T-FR16; 4 AdminPanel tests; backend `adminRouteForwardsToIndex` | `tests/acceptance.py`, `frontend/src/AdminPanel.test.tsx`, `ProofLedgerIntegrationTest` | PASS (HTTP + jsdom; not viewed in a real browser) |
+| FR-17 Local authentication | T-FR17; `AuthIntegrationTest`; `PasswordEncoderTest`; `Auth.test.tsx` | `tests/acceptance.py`, `app/src/test/.../AuthIntegrationTest.java`, `frontend/src/Auth.test.tsx` | PASS |
+| FR-18 Authorization | T-FR18; `AuthIntegrationTest`; `Auth.test.tsx` | `tests/acceptance.py`, `app/src/test/.../AuthIntegrationTest.java`, `frontend/src/Auth.test.tsx` | PASS |
+| FR-19 Themed responsive UI | Theme tests; visual check pending | `frontend/src/Theme.test.tsx` | PASS (jsdom; visual check pending) |
 | NFR-01 Correctness / test-first | All suites and handoffs | build and agent logs | PASS |
 | NFR-02 Idempotency | T-FR06, concurrent duplicate key | `tests/acceptance.py`, `TransferConcurrencyAndRollbackTest` | PASS |
 | NFR-03 Money precision | T-FR02/T-FR04 fractional cases, money tests | `tests/acceptance.py`, `money.test.ts` | PASS |
