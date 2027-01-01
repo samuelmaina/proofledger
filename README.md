@@ -10,19 +10,24 @@ balance rules carry Java Modeling Language (JML) contracts. OpenJML checks those
 contracts to prove code correctness. Proofs apply to the code, not to each
 transaction.
 
-**Status: first version (local test-money demo).** Requirements, design, backend,
-React client, platform build, security review, QA acceptance tests, and code
-review are complete on `main`. Checks run and recorded:
+**Status: first version plus read-only admin panel (local test-money demo).**
+Requirements, design, backend, React client, platform build, security review, QA
+acceptance tests, and code review are complete in the versioned release branch
+`release/v0.1.0`. The read-only admin panel is at `/admin`. Checks run and recorded:
 
-- `mvn -B verify` builds the ledger domain, frontend, and app; all Java tests pass.
-- App tests also pass against local PostgreSQL (`proofledger_test`), 28 app tests plus 11 domain tests.
-- `npm test` in `frontend/` passes 11 Vitest tests; `npm run build` succeeds.
-- `tests/run-acceptance.sh` passes 13 default-config checks, 1 extra-currency
-  check, and the invalid-currency startup check.
+- `mvn -B verify` builds the ledger domain, frontend, and app; all Java tests pass
+  (11 domain tests and 29 app tests).
+- App tests also pass against local PostgreSQL (`proofledger_test`).
+- `npm test` in `frontend/` passes 15 Vitest tests; `npm run build` succeeds.
+- `tests/run-acceptance.sh` passes 14 default-config checks (including `/admin`),
+  1 extra-currency check, and the invalid-currency startup check.
 - `scripts/verify-openjml.sh` with OpenJML 21.0.30 exits 0 on `LedgerLaws`.
-- Code review verdict: APPROVE WITH COMMENTS (one blocking client idempotency
-  bug was found and fixed). See `docs/test-plan.md`, `docs/proofs.md`, and
-  `docs/reviews/integration-review.md`.
+- Code review verdicts: APPROVE WITH COMMENTS. See `docs/test-plan.md`,
+  `docs/proofs.md`, `docs/reviews/integration-review.md`, and
+  `docs/reviews/admin-panel-review.md`.
+
+The admin panel is read-only and uses existing GET endpoints only. It has no login
+in this local version; authentication is required before any shared deployment.
 
 ## The idea
 

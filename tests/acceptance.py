@@ -367,6 +367,25 @@ def test_fr13_15_client_served(s: Suite):
     # Favicon or other assets may 404; only the HTML and JS asset are required.
 
 
+def test_fr16_admin_panel_served(s: Suite):
+    status, body, html = call(s.base, "GET", "/admin")
+    assert status == 200, f"GET /admin -> {status} {html[:120]}"
+    assert "<title>ProofLedger</title>" in html, html[:200]
+    assert "/assets/" in html, html[:200]
+    assert "http://" not in html and "https://" not in html, "admin HTML must not use external URLs or CDNs"
+    import re
+
+    match = re.search(r'src="(/assets/[^"]+\.js)"', html)
+    assert match, "no script asset in admin HTML"
+    req = urllib.request.Request(s.base + match.group(1))
+    with urllib.request.urlopen(req, timeout=15) as response:
+        assert response.status == 200, response.status
+        bundle = response.read().decode("utf-8", "replace")
+    assert "ProofLedger Admin" in bundle, "admin panel UI is missing from the built bundle"
+    assert "Local read-only admin panel" in bundle, "admin read-only notice is missing from the built bundle"
+    assert "proofs/verify" not in bundle, "admin client must not call proof endpoints"
+
+
 def test_concurrency_overdraft(s: Suite):
     source = s.create_account("T10 Source", currency="KES", opening=1000)["id"]
     dest = s.create_account("T10 Dest", currency="KES", opening=0)["id"]
@@ -480,6 +499,7 @@ def main() -> int:
             ("T-FR11", "transfer read endpoints", test_fr11_read_endpoints),
             ("T-FR12", "ProblemDetail error shapes", test_fr12_error_shape),
             ("T-FR13/15", "built React client served at /", test_fr13_15_client_served),
+            ("T-FR16", "read-only admin panel served at /admin", test_fr16_admin_panel_served),
             ("T-FR07/10", "concurrent transfers cannot overdraw", test_concurrency_overdraft),
             ("T-FR06", "concurrent duplicate key posts once", test_concurrency_duplicate_key),
         ]

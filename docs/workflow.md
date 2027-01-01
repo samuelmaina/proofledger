@@ -2,15 +2,23 @@
 
 ## Branch model
 
-- `main` holds reviewed, integrated work. Nobody commits directly to `main`.
+- `main` holds released, verified work only. Nobody pushes unreleased changes or
+  commits directly to `main`.
 - Each task uses a short branch: `agent/<role>/<task>`, for example
-  `agent/proof-engineer/proof-kernel`.
+  `agent/frontend-engineer/admin-panel`.
 - Each active agent gets its own Git worktree under `.worktrees/<role>-<task>`.
   Worktrees share the object database and never share a working folder.
-- Start a branch from current `main`. Rebase your own branch on `main` before you
-  ask for review. Do not rebase a branch that someone else is using.
-- The Delivery Lead integrates with `git merge --no-ff` after review and checks.
-  A merge commit records the handoff. Do not rewrite shared history.
+- Start a branch from current `main` or the active release branch. Rebase your
+  own branch before review. Do not rebase a branch that someone else is using.
+- Versioned release branches: `release/vX.Y.Z` collect approved local changes
+  for one release (for example `release/v0.1.0`). Role branches open pull
+  requests into the active release branch. QA and Code Reviewer approve before
+  the Delivery Lead merges the pull request with `--no-ff`.
+- When the release branch passes checks, the Delivery Lead opens a pull request
+  from `release/vX.Y.Z` into `main`. After merge, tag the merge commit
+  `vX.Y.Z`. Keep merged release branches for audit; never rewrite shared history.
+- Merge only after Code Reviewer and QA approve the change. A merge commit
+  records the handoff.
 
 ## Concurrent work rules
 
