@@ -15,6 +15,7 @@ React client, platform build, security review, QA acceptance tests, and code
 review are complete on `main`. Checks run and recorded:
 
 - `mvn -B verify` builds the ledger domain, frontend, and app; all Java tests pass.
+- App tests also pass against local PostgreSQL (`proofledger_test`), 28 app tests plus 11 domain tests.
 - `npm test` in `frontend/` passes 11 Vitest tests; `npm run build` succeeds.
 - `tests/run-acceptance.sh` passes 13 default-config checks, 1 extra-currency
   check, and the invalid-currency startup check.
@@ -66,7 +67,7 @@ weakened to make another pass. Idempotency is a core correctness rule:
 ## Planned stack
 
 - **Language:** Java 21
-- **Backend:** REST API with Spring Boot 3.5, JDBC, and H2; append-only ledger
+- **Backend:** REST API with Spring Boot 3.5, JDBC, and PostgreSQL (in-memory H2 for tests); append-only ledger
 - **Correctness:** JML contracts in ledger code, checked with OpenJML 21.0.30
 - **Frontend:** React and TypeScript, built with Vite; Spring Boot serves it
 - **Tests:** JUnit 5 and HTTP tests; Vitest and React Testing Library
