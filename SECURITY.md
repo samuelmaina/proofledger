@@ -31,15 +31,20 @@ customer data.
 - The read-only admin panel at `/admin` uses existing GET endpoints only. It has
   no forms, mutation controls, or proof calls, and shows the test-money and local
   read-only notices.
-- No secrets are stored in the repository; no CI secrets are used.
+- Local authentication uses BCrypt password hashes, standard HS256 JWT bearer
+  tokens with hashed `jti` revocation rows, an 8-hour expiry, and logout. Every
+  `/api` route except `POST /api/auth/login` requires a bearer token;
+  `/api/admin/**` requires the ADMIN role. Security headers are added to API
+  responses.
+- No production secrets are stored in the repository; default demo credentials and
+  the JWT secret must be replaced through environment variables. No CI secrets
+  are used.
 
 ## What is not provided
 
-- No user accounts, login, roles, or authorization, including no login
-  protection on the `/admin` admin panel. Anyone who can reach localhost can view
-  test-money ledger data there.
 - No transport security (plain HTTP on localhost).
-- No rate limits, request quotas, or request size limits.
+- No CSRF protection, rate limits, request quotas, or request size limits.
+- No account lockout or password reset.
 - No database-level permissions restricting the app user to INSERT/SELECT on
   append-only tables; the local H2 file can be edited by the local operator.
 - No backups, restore procedure, audit log, or monitoring.
@@ -50,8 +55,9 @@ customer data.
 
 ## Required before real-money or public deployment
 
-1. Authentication, authorization (including protecting `/admin`), CSRF
-   protection, HTTPS, and secure headers.
+1. Keep the JWT and role checks. Add HTTPS, secure headers in production,
+   CSRF protection, rate limits, request size limits, account lockout, and audit
+   logging.
 2. A production database, restricted roles (only INSERT/SELECT on `transfers`
    and `ledger_entries`), backups, and tested restore.
 3. Rate limiting, request size limits, and monitoring/alerting.

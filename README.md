@@ -2,7 +2,7 @@
 
 ### A fintech ledger that proves its own math.
 
-[![Status](https://img.shields.io/badge/status-first%20version%20(local%20demo)-16a34a)](docs/plan.md)
+[![Status](https://img.shields.io/badge/status-v0.2.0%20(local%20demo)-16a34a)](docs/plan.md)
 
 ProofLedger is a small multi-currency fintech ledger. Its first goal is
 correctness: safe retries, idempotent transfers, and an append-only ledger. Core
@@ -10,24 +10,26 @@ balance rules carry Java Modeling Language (JML) contracts. OpenJML checks those
 contracts to prove code correctness. Proofs apply to the code, not to each
 transaction.
 
-**Status: first version plus read-only admin panel (local test-money demo).**
-Requirements, design, backend, React client, platform build, security review, QA
-acceptance tests, and code review are complete in the versioned release branch
-`release/v0.1.0`. The read-only admin panel is at `/admin`. Checks run and recorded:
+**Status: v0.2.0 (local test-money demo).** Requirements, design, backend, React
+client, platform build, security review, QA acceptance tests, and code review are
+complete on `release/v0.2.0`. The app now has local JWT authentication and role
+authorization. The read-only admin panel is at `/admin` and requires an ADMIN
+account. Checks run and recorded:
 
 - `mvn -B verify` builds the ledger domain, frontend, and app; all Java tests pass
-  (11 domain tests and 29 app tests).
-- App tests also pass against local PostgreSQL (`proofledger_test`).
-- `npm test` in `frontend/` passes 15 Vitest tests; `npm run build` succeeds.
-- `tests/run-acceptance.sh` passes 14 default-config checks (including `/admin`),
-  1 extra-currency check, and the invalid-currency startup check.
+  (11 domain tests and 43 app tests).
+- `npm test` in `frontend/` passes 25 Vitest tests; `npm run build` succeeds.
+- `tests/run-acceptance.sh` covers the default, extra-currency, and invalid-config
+  cases with JWT login and role checks.
 - `scripts/verify-openjml.sh` with OpenJML 21.0.30 exits 0 on `LedgerLaws`.
-- Code review verdicts: APPROVE WITH COMMENTS. See `docs/test-plan.md`,
-  `docs/proofs.md`, `docs/reviews/integration-review.md`, and
-  `docs/reviews/admin-panel-review.md`.
+- Code review verdict: APPROVE WITH COMMENTS. See `docs/test-plan.md`,
+  `docs/proofs.md`, `docs/reviews/admin-panel-review.md`, and
+  `docs/reviews/auth-ui-review.md`.
 
-The admin panel is read-only and uses existing GET endpoints only. It has no login
-in this local version; authentication is required before any shared deployment.
+Local demo accounts: `admin` / `proofledger-admin` (ADMIN) and
+`demo` / `proofledger-demo` (USER). Replace these and the JWT secret
+(`PROOFLEDGER_JWT_SECRET`, at least 32 bytes) before any shared use. The admin
+panel is read-only and uses GET endpoints only.
 
 ## The idea
 

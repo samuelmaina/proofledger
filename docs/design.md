@@ -202,9 +202,11 @@ There is no per-transfer proof endpoint.
 
 ## 8. API and error mapping
 
-Endpoints: `GET /api/currencies`, `POST/GET /api/accounts`,
+Endpoints: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`,
+`GET/POST /api/admin/users`, `GET /api/currencies`, `POST/GET /api/accounts`,
 `POST/GET /api/transfers`, `GET /api/transfers/{id}`, `GET /api/integrity`.
-No proof endpoints exist.
+No proof endpoints exist. All `/api` endpoints except login require a bearer
+token; `/api/admin/**` also requires the `ADMIN` role.
 
 Status mapping: `400` invalid input, bad `Idempotency-Key`, unknown/disabled
 currency, or cross-currency transfer; `404` missing account or transfer; `409`
@@ -215,7 +217,10 @@ stack traces or secrets. DTO validation happens in `app`; domain rules in
 
 ## 9. Frontend design
 
-- One typed API client module; components never call `fetch` directly.
+- React + TypeScript + Vite with Tailwind CSS v4 utilities and a small CSS
+theme layer for light/dark and accent tokens.
+- One typed API client module; components never call `fetch` directly. It adds
+the bearer token from browser storage and reports `401`/`403` errors.
 - Account and transfer forms parse major-unit text exactly to minor-unit integers:
   accept at most 2 decimals, reject extra decimals instead of rounding. For
   example `2.25` sends `225`, and `25.5` sends `2550`. No floating point.
@@ -246,10 +251,10 @@ contract change is needed.
   records, and full transfer entries (DEBIT and CREDIT postings).
 - It is read-only: no forms, no create/update/delete controls, no proof endpoint
   calls, and no new write API. The append-only ledger rules stay unchanged.
-- It has no login in the first version. It is a local operator view bound to
-  `127.0.0.1`, shows the "Test money only" label, and states that it is read-only.
-  Authentication and authorization are required before any shared-host or public
-  deployment.
+- It requires a signed-in `ADMIN` user. A `USER` gets a forbidden view and no
+  admin link. The panel stays read-only for ledger data and adds only a read-only
+  user list from `GET /api/admin/users`.
+- It shows the "Test money only" label and a local read-only notice.
 
 ## 11. Failure modes and limits
 
@@ -268,9 +273,27 @@ contract change is needed.
 | Tampered database rows | Integrity recomputes balances/totals and checks journal rules, reporting problems. |
 | OpenJML or H2 mismatch with production DB | Local demo only; production DB permissions, backups, and more tests are out of scope. |
 | Admin direct link fails in packaged app | Explicit `/admin` forward to `/index.html`; backend test and black-box acceptance check. |
-| Admin panel exposes ledger data to an unauthorized local user | Read-only view with no mutation controls; localhost bind and test-money label; authentication required before any shared deployment. |
+| Admin panel exposes ledger data to an unauthorized user | Bearer authentication on every `/api` route except login; `ADMIN` role check on `/api/admin/**`; client hides `/admin` from `USER`; backend, acceptance, and client tests. |
+| Stolen or leaked browser token | HS256 JWT signed with a configured 32+ byte secret, hashed `jti` session row, 8-hour expiry, logout revokes, server-side auth filter, security headers; localStorage risk accepted for local demo. |
+| Password database leak | Spring Security BCrypt hashes (strength 10, fresh salt); generic login error; no hash in any response. |
+| Login brute force | Accepted for local demo on localhost; rate limiting and lockout are required before shared or public use. |
 
 Not proved by OpenJML: SQL schema and constraints, transaction isolation, lock
 behavior, idempotency under concurrency, HTTP and JSON validation, currency
 configuration, frontend parsing/rendering, security, and compliance. Those rely on
 code guards, tests, and the limits listed in `README.md` and `docs/brief.md`.
+
+## 12. Authentication, authorization, and themed UI (v0.2.0)
+
+Two new tables support auth: `users` (unique username, BCrypt password hash from
+Spring Security's `BCryptPasswordEncoder`, role `ADMIN` or `USER`, enabled flag,
+created time) and `auth_sessions` (unique SHA-256 hash of the JWT `jti`, user
+id, created time, expiry time). No ledger table changes. Tokens are standard
+HS256 JWTs signed with Nimbus JOSE+JWT and a configured secret. A servlet filter
+verifies the JWT signature and claims, loads the user by the hashed `jti`
+session row, checks `ADMIN` for `/api/admin/**`, writes ProblemDetail
+`401`/`403` errors, and adds basic security headers. Bootstrap users come from configuration and environment
+variables. The React client stores the token, shows a login screen when needed,
+hides `/admin` from `USER`, and uses Tailwind CSS v4 with light/dark and accent
+tokens, motion, and responsive layouts. See ADR 0003 and the accepted proposal
+`docs/proposals/api-auth.md`.

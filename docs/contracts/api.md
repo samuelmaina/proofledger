@@ -16,6 +16,61 @@ the API has no update or delete endpoints. A transfer is verified from its
 stored append-only entries and per-currency reconciliation. There is no
 per-transfer proof certificate.
 
+## Authentication and authorization
+
+`POST /api/auth/login` is the only public `/api` endpoint. Every other `/api`
+endpoint requires `Authorization: Bearer <token>`. Tokens are standard HS256 JSON Web Tokens (JWT) with claims `iss` (`proofledger`),
+`sub` (username), `uid`, `role`, `jti`, `iat`, and `exp`. Missing, malformed,
+expired, revoked, or unknown tokens return `401` ProblemDetail with
+`WWW-Authenticate: Bearer`. Logout revokes the JWT `jti`. A signed-in user without the needed role gets `403`
+ProblemDetail.
+
+Roles are `ADMIN` and `USER`. Both roles can use currencies, accounts, transfers,
+and integrity. Only `ADMIN` can call `/api/admin/**`. `/admin` in the client is
+shown only to `ADMIN`; the server still enforces every API role rule.
+
+`POST /api/auth/login`
+
+```json
+{ "username": "admin", "password": "proofledger-admin" }
+```
+
+Returns `200`:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9.payload.signature",
+  "tokenType": "Bearer",
+  "expiresAt": "2027-01-01T22:00:00Z",
+  "user": {
+    "id": 1, "username": "admin", "role": "ADMIN",
+    "enabled": true, "createdAt": "2027-01-01T08:00:00Z"
+  }
+}
+```
+
+Wrong username or password returns `401` with detail `invalid username or password`.
+A missing or invalid field returns `400`.
+
+`GET /api/auth/me` returns the same `user` shape for the bearer token.
+
+`POST /api/auth/logout` revokes the current bearer token and returns `204`.
+
+`GET /api/admin/users` (ADMIN only) returns users ordered by `id`, each with `id`,
+`username`, `role`, `enabled`, and `createdAt`. Password hashes and tokens are
+never returned.
+
+`POST /api/admin/users` (ADMIN only) with body:
+
+```json
+{ "username": "alice", "password": "correct-horse-1", "role": "USER" }
+```
+
+`username` is 3 to 40 characters, lowercase letters, digits, `.`, `_`, or `-`.
+`password` is 12 to 128 characters. `role` is `ADMIN` or `USER`. Returns `201`
+with the user shape without password data. Duplicate username returns `409`.
+Invalid input returns `400`.
+
 ## Currencies
 
 `GET /api/currencies` returns the enabled currencies for the UI selectors:
@@ -98,8 +153,10 @@ shared currency. There is no update or delete path for transfers or entries.
 transfer in the same shape as the create response. Unknown id returns `404`.
 
 Error statuses: `400` invalid input, unknown or disabled currency, or
-cross-currency transfer; `404` missing account; `409` idempotency conflict; `422`
-insufficient funds or balance limit; `500` unexpected failure. There are no
+cross-currency transfer; `401` missing or invalid authentication (or bad login);
+`403` authenticated user lacks the role; `404` missing account; `409`
+idempotency conflict or duplicate username; `422` insufficient funds or balance
+limit; `500` unexpected failure. There are no
 per-transfer proof endpoints; code correctness is checked with JML contracts and
 OpenJML, and transactions are verified from the append-only ledger.
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 
@@ -11,6 +11,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function installFetch(overrides: Record<string, unknown>) {
   const defaults: Record<string, unknown> = {
+    '/api/auth/me': {
+      id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z',
+    },
     '/api/currencies': {
       defaultCurrency: 'KES',
       currencies: [
@@ -44,8 +47,13 @@ function installFetch(overrides: Record<string, unknown>) {
   return fetchMock;
 }
 
+beforeEach(() => {
+  localStorage.setItem('proofledger.auth.token', 'test-token');
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe('App', () => {
@@ -88,8 +96,11 @@ describe('App', () => {
       const url = typeof input === 'string' ? input : input.toString();
       const path = url.split('?')[0];
       const method = init?.method ?? 'GET';
+      if (path === '/api/auth/me') {
+        return jsonResponse({ id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z' });
+      }
       if (method === 'POST' && path === '/api/transfers') {
-        idempotencyKeys.push(String((init?.headers as Record<string, string>)['Idempotency-Key']));
+        idempotencyKeys.push(String(new Headers(init?.headers).get('Idempotency-Key')));
         transferId += 1;
         const body = JSON.parse(String(init?.body)) as { sourceAccountId: number; destinationAccountId: number; amountMinor: number };
         const created = {
