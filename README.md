@@ -89,6 +89,23 @@ Key practices shown:
   totals in `IntegrityResponse` and `App.tsx` rendering.
 - Core balance arithmetic lives in `LedgerLaws` with no framework or currency
   logic. OpenJML checks its JML contracts. Proof: `scripts/verify-openjml.sh`.
+
+### Mathematical proof for JML and OpenJML
+
+Let `b` be a balance and `a` be an amount, both in minor units.
+
+- Debit: `debit(b, a) = b + a`
+  - requires: `0 <= b <= MAX_BALANCE`, `0 < a <= MAX_AMOUNT`, `b + a <= MAX_BALANCE`
+  - ensures: result equals `b + a` and stays within `[0, MAX_BALANCE]`
+- Credit: `credit(b, a) = b - a`
+  - requires: `0 <= b <= MAX_BALANCE`, `0 < a <= MAX_AMOUNT`, `b >= a`
+  - ensures: result equals `b - a` and stays `>= 0`
+- Conservation: `credit(s, a) + debit(t, a) = s + t`
+  - requires: balances and limits as above, and `s >= a`, `t + a <= MAX_BALANCE`
+  - ensures: the combined total before and after the transfer is equal
+
+OpenJML checks these exact preconditions and postconditions against the Java
+implementation in `LedgerLaws.java`.
 - Production rules live in code, not only in documents. Each rule has tests.
   Proof: `app/src/test`, `frontend/src/*.test.tsx`, and `tests/acceptance.py`.
 
