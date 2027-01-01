@@ -296,11 +296,11 @@ def test_fr08_fr09_append_only_and_no_proof(s: Suite):
     tid = transfer["id"]
     assert "proof" not in json.dumps(transfer).lower(), "transfer response must not include a proof certificate"
 
-    status, body, _ = call(s.base, "PUT", f"/api/transfers/{tid}", body={})
+    status, body, _ = call(s.base, "PUT", f"/api/transfers/{tid}", body={}, headers=s.auth_headers())
     check_problem(status, body, 405)
-    status, body, _ = call(s.base, "DELETE", f"/api/transfers/{tid}")
+    status, body, _ = call(s.base, "DELETE", f"/api/transfers/{tid}", headers=s.auth_headers())
     check_problem(status, body, 405)
-    status, body, _ = call(s.base, "DELETE", f"/api/accounts/{source}")
+    status, body, _ = call(s.base, "DELETE", f"/api/accounts/{source}", headers=s.auth_headers())
     check_problem(status, body, 404)
     for path in (f"/api/transfers/{tid}/proof", "/api/proofs", "/api/proofs/verify"):
         status, body, _ = s.get(path)
@@ -479,7 +479,7 @@ def test_concurrency_overdraft(s: Suite):
             "POST",
             "/api/transfers",
             {"sourceAccountId": source, "destinationAccountId": dest, "amountMinor": 300},
-            headers={"Idempotency-Key": key()},
+            headers={"Idempotency-Key": key(), **s.auth_headers()},
         )
         with lock:
             results.append(status)
@@ -509,7 +509,7 @@ def test_concurrency_duplicate_key(s: Suite):
             "POST",
             "/api/transfers",
             {"sourceAccountId": source, "destinationAccountId": dest, "amountMinor": 100},
-            headers={"Idempotency-Key": k},
+            headers={"Idempotency-Key": k, **s.auth_headers()},
         )
         with lock:
             results.append((status, body))
