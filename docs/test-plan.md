@@ -30,10 +30,9 @@ and `python3` (standard library only).
     decimals 2, EUR transfer, cross-currency 400, filter, integrity).
   - Invalid config: **PASS** (exit 1, `invalid or non-2-decimal ISO 4217
     currency in configuration: JPY`).
-- Java tests: `mvn -B verify` -> ledger-domain 11 tests, app 28 tests, 0 failures.
-- Frontend tests: `npm test` -> 3 files, 11 tests, 0 failures after the F-1
-  regression tests were added; `npm run build` succeeds and the packaged jar
-  contains `BOOT-INF/classes/static/index.html`.
+- Java tests: `mvn -B verify` -> ledger-domain 11 tests, app 43 tests, 0 failures.
+- Frontend tests: `npm test` -> 5 files, 25 tests, 0 failures; `npm run build`
+  succeeds and the packaged jar contains `BOOT-INF/classes/static/index.html`.
 - OpenJML: `scripts/verify-openjml.sh` -> `OpenJML code-correctness check
   completed.` (exit 0) with OpenJML 21.0.30 in `.tools/openjml`.
 
@@ -49,10 +48,9 @@ and `python3` (standard library only).
     `PASS T-FR16 read-only admin panel served at /admin`; extra currency suite
     **1 passed, 0 failed**; invalid config startup check **PASS**
     (`ACCEPTANCE RESULT: PASS`).
-  - `mvn -B verify` on the integrated branch -> ledger-domain 11 tests, app 29
+  - `mvn -B verify` on the integrated branch -> ledger-domain 11 tests, app 43
     tests, 0 failures; `BUILD SUCCESS`.
-  - `cd frontend && npm test` -> 4 files, 15 tests, 0 failures (includes 4
-    AdminPanel tests).
+  - `cd frontend && npm test` -> 5 files, 25 tests, 0 failures (includes AdminPanel tests).
 - The admin panel was checked over HTTP and in jsdom. No real browser was used;
   a human should still open `/admin` once and check layout, keyboard focus, and
   360 px width.
@@ -114,3 +112,15 @@ and `python3` (standard library only).
 - **Missing test IDs T-FR01-3:** invalid currency startup is reported as
   `PASS invalid config startup rejected with exit 1` in the acceptance script
   output.
+
+
+## UI actions and results (2027-01-01)
+
+These checks use the running app and the automated client tests. No real browser was used.
+
+- Action: open `http://127.0.0.1:5173/`, log in as `admin` / `proofledger-admin`. Result: login succeeds and the ledger view loads.
+- Action: open `http://127.0.0.1:5173/admin` as ADMIN. Result: admin view loads and shows integrity, currencies, accounts, and transfers.
+- Action: create a user from the admin panel with username `alice`, password `correct-horse-1`, role `USER`. Result: `POST /api/v1/admin/users` returns 201 and the user appears in the list.
+- Action: log in as `demo` / `proofledger-demo`. Result: the admin link is hidden and `GET /api/v1/admin/users` returns 403.
+- Automated UI result: `cd frontend && npm test` -> 5 files, 25 tests, 0 failures.
+- Automated acceptance result: `tests/run-acceptance.sh` -> 14 passed, 0 failed (main), 1 passed, 0 failed (extra currency), invalid config rejected.
