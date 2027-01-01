@@ -11,7 +11,10 @@ or append-only behavior.
 ## Proposal
 
 - Add `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
-- Require `Authorization: Bearer <token>` on every `/api` route except login.
+- Login returns a standard HS256 JWT (Nimbus JOSE+JWT) signed with a configured
+  secret. Passwords are hashed and verified with Spring Security's BCrypt
+  encoder. Logout revokes the JWT `jti` through a hashed session row.
+- Require `Authorization: Bearer <jwt>` on every `/api` route except login.
 - Add roles `ADMIN` and `USER`, seeded from configuration.
 - Add `GET /api/admin/users` and `POST /api/admin/users` for `ADMIN` only.
 - Keep all ledger endpoint shapes unchanged.

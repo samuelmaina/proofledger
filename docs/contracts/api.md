@@ -19,9 +19,10 @@ per-transfer proof certificate.
 ## Authentication and authorization
 
 `POST /api/auth/login` is the only public `/api` endpoint. Every other `/api`
-endpoint requires `Authorization: Bearer <token>`. Missing, malformed, expired,
-revoked, or unknown tokens return `401` ProblemDetail with
-`WWW-Authenticate: Bearer`. A signed-in user without the needed role gets `403`
+endpoint requires `Authorization: Bearer <token>`. Tokens are standard HS256 JSON Web Tokens (JWT) with claims `iss` (`proofledger`),
+`sub` (username), `uid`, `role`, `jti`, `iat`, and `exp`. Missing, malformed,
+expired, revoked, or unknown tokens return `401` ProblemDetail with
+`WWW-Authenticate: Bearer`. Logout revokes the JWT `jti`. A signed-in user without the needed role gets `403`
 ProblemDetail.
 
 Roles are `ADMIN` and `USER`. Both roles can use currencies, accounts, transfers,
@@ -38,7 +39,7 @@ Returns `200`:
 
 ```json
 {
-  "token": "opaque-random-token",
+  "token": "eyJhbGciOiJIUzI1NiJ9.payload.signature",
   "tokenType": "Bearer",
   "expiresAt": "2027-01-01T22:00:00Z",
   "user": {

@@ -274,8 +274,8 @@ contract change is needed.
 | OpenJML or H2 mismatch with production DB | Local demo only; production DB permissions, backups, and more tests are out of scope. |
 | Admin direct link fails in packaged app | Explicit `/admin` forward to `/index.html`; backend test and black-box acceptance check. |
 | Admin panel exposes ledger data to an unauthorized user | Bearer authentication on every `/api` route except login; `ADMIN` role check on `/api/admin/**`; client hides `/admin` from `USER`; backend, acceptance, and client tests. |
-| Stolen or leaked browser token | Random 256-bit tokens stored only as SHA-256 hashes, 8-hour expiry, logout revokes, server-side auth filter, security headers; localStorage risk accepted for local demo. |
-| Password database leak | Salted PBKDF2-HMAC-SHA256 hashes with 210,000 iterations; generic login error; no hash in any response. |
+| Stolen or leaked browser token | HS256 JWT signed with a configured 32+ byte secret, hashed `jti` session row, 8-hour expiry, logout revokes, server-side auth filter, security headers; localStorage risk accepted for local demo. |
+| Password database leak | Spring Security BCrypt hashes (strength 10, fresh salt); generic login error; no hash in any response. |
 | Login brute force | Accepted for local demo on localhost; rate limiting and lockout are required before shared or public use. |
 
 Not proved by OpenJML: SQL schema and constraints, transaction isolation, lock
@@ -285,13 +285,14 @@ code guards, tests, and the limits listed in `README.md` and `docs/brief.md`.
 
 ## 12. Authentication, authorization, and themed UI (v0.2.0)
 
-Two new append-only-in-practice tables support auth: `users` (unique username,
-PBKDF2 password hash, role `ADMIN` or `USER`, enabled flag, created time) and
-`auth_sessions` (unique token hash, user id, created time, expiry time). No
-ledger table changes. A servlet filter authenticates `Authorization: Bearer`
-tokens for `/api/**` except `POST /api/auth/login`, checks `ADMIN` for
-`/api/admin/**`, writes ProblemDetail `401`/`403` errors, and adds basic
-security headers. Bootstrap users come from configuration and environment
+Two new tables support auth: `users` (unique username, BCrypt password hash from
+Spring Security's `BCryptPasswordEncoder`, role `ADMIN` or `USER`, enabled flag,
+created time) and `auth_sessions` (unique SHA-256 hash of the JWT `jti`, user
+id, created time, expiry time). No ledger table changes. Tokens are standard
+HS256 JWTs signed with Nimbus JOSE+JWT and a configured secret. A servlet filter
+verifies the JWT signature and claims, loads the user by the hashed `jti`
+session row, checks `ADMIN` for `/api/admin/**`, writes ProblemDetail
+`401`/`403` errors, and adds basic security headers. Bootstrap users come from configuration and environment
 variables. The React client stores the token, shows a login screen when needed,
 hides `/admin` from `USER`, and uses Tailwind CSS v4 with light/dark and accent
 tokens, motion, and responsive layouts. See ADR 0003 and the accepted proposal
