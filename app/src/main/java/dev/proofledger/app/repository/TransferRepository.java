@@ -83,8 +83,9 @@ public class TransferRepository {
                 insert into transfers (idempotency_key, source_account_id, destination_account_id, currency, amount_minor, created_at)
                 values (?, ?, ?, ?, ?, ?)
                 """)
-                .params(idempotencyKey, sourceAccountId, destinationAccountId, currency, amountMinor, createdAt)
-                .update(keyHolder);
+                .params(idempotencyKey, sourceAccountId, destinationAccountId, currency, amountMinor,
+                        java.sql.Timestamp.from(createdAt))
+                .update(keyHolder, "id");
         long transferId = keyHolder.getKey().longValue();
         for (dev.proofledger.domain.LedgerEntry entry : entries) {
             jdbc.sql("""
@@ -92,7 +93,7 @@ public class TransferRepository {
                     values (?, ?, ?, ?, ?, ?)
                     """)
                     .params(transferId, entry.accountId(), entry.direction().name(), entry.amountMinor(),
-                            entry.currency(), createdAt)
+                            entry.currency(), java.sql.Timestamp.from(createdAt))
                     .update();
         }
         TransferRow row = new TransferRow(transferId, idempotencyKey, sourceAccountId, destinationAccountId,
