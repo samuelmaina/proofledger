@@ -39,6 +39,16 @@ export interface CreateAccountInput {
   openingBalanceMinor: number;
 }
 
+export interface CreateUserInput {
+  username: string;
+  password: string;
+  role: 'ADMIN' | 'USER';
+}
+
+export interface VersionResponse {
+  version: string;
+}
+
 export interface Posting {
   accountId: number;
   direction: 'DEBIT' | 'CREDIT';
@@ -179,6 +189,17 @@ export const api = {
 
   getAdminUsers(): Promise<AuthUser[]> {
     return request<AuthUser[]>('/api/admin/users');
+  },
+
+  createUser(input: CreateUserInput): Promise<AuthUser> {
+    return request<AuthUser>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  getVersion(): Promise<VersionResponse> {
+    return request<VersionResponse>('/api/version', undefined, false);
   },
 
   getCurrencies(): Promise<CurrencyResponse> {

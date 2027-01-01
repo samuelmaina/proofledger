@@ -24,3 +24,10 @@ Write a short threat list with severity and concrete mitigation. Mark each item
 as fixed in this version, accepted for the local demo, or required before any
 real-money or public deployment. State that this is not legal advice and that
 real use needs qualified review. Do not invent certifications.
+
+## v0.2.0 notes (append-only)
+
+- App version is exposed in the API via `GET /api/version` and the `X-App-Version` response header.
+- Administrators can create local users from the admin UI; backend `POST /api/admin/users` supports this.
+- `TransferConcurrencyAndRollbackTest` now cleans shared H2 data after each test to avoid CI contamination.
+- Real-time development uses the backend on `http://127.0.0.1:8080` and the Vite dev server for the UI.

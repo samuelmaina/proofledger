@@ -32,3 +32,10 @@ Write:
 Do not edit build files, code, or frontend. If the API contract must change,
 write `docs/proposals/api-<topic>.md` and tell the lead. Keep the first version
 small and buildable.
+
+## v0.2.0 notes (append-only)
+
+- App version is exposed in the API via `GET /api/version` and the `X-App-Version` response header.
+- Administrators can create local users from the admin UI; backend `POST /api/admin/users` supports this.
+- `TransferConcurrencyAndRollbackTest` now cleans shared H2 data after each test to avoid CI contamination.
+- Real-time development uses the backend on `http://127.0.0.1:8080` and the Vite dev server for the UI.

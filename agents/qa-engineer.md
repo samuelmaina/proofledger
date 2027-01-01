@@ -32,3 +32,10 @@ HTTP. Use only tools already in the project when possible. Cover:
 
 Record real results. Report bugs in `.agent-done`; do not fix them yourself.
 If a test needs a build fix, propose it to the Delivery Lead or Platform Engineer.
+
+## v0.2.0 notes (append-only)
+
+- App version is exposed in the API via `GET /api/version` and the `X-App-Version` response header.
+- Administrators can create local users from the admin UI; backend `POST /api/admin/users` supports this.
+- `TransferConcurrencyAndRollbackTest` now cleans shared H2 data after each test to avoid CI contamination.
+- Real-time development uses the backend on `http://127.0.0.1:8080` and the Vite dev server for the UI.
