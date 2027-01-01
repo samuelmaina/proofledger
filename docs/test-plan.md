@@ -1,7 +1,7 @@
 # Test plan and traceability (first version)
 
 Owner: QA Engineer. Scope: the integrated app on `main` (proof fix, backend,
-frontend, platform, security review merged).
+frontend, platform, security review, and read-only admin panel merged).
 
 ## How to run
 
@@ -37,6 +37,26 @@ and `python3` (standard library only).
 - OpenJML: `scripts/verify-openjml.sh` -> `OpenJML code-correctness check
   completed.` (exit 0) with OpenJML 21.0.30 in `.tools/openjml`.
 
+## Admin panel verification on 2027-01-01
+
+- First failing QA check: the new `T-FR16` acceptance check ran against the old
+  packaged jar and failed: `GET /admin -> 404` (13 passed, 1 failed).
+- First `tests/run-acceptance.sh` run on the integrated branch failed before tests:
+  the script still passed only an H2 URL, so Spring kept the PostgreSQL driver.
+  The QA-owned script now passes the H2 driver, user, and blank password too.
+- Passing checks after the script fix:
+  - `tests/run-acceptance.sh` -> main suite **14 passed, 0 failed**, including
+    `PASS T-FR16 read-only admin panel served at /admin`; extra currency suite
+    **1 passed, 0 failed**; invalid config startup check **PASS**
+    (`ACCEPTANCE RESULT: PASS`).
+  - `mvn -B verify` on the integrated branch -> ledger-domain 11 tests, app 29
+    tests, 0 failures; `BUILD SUCCESS`.
+  - `cd frontend && npm test` -> 4 files, 15 tests, 0 failures (includes 4
+    AdminPanel tests).
+- The admin panel was checked over HTTP and in jsdom. No real browser was used;
+  a human should still open `/admin` once and check layout, keyboard focus, and
+  360 px width.
+
 ## Requirement-to-test traceability
 
 | Requirement | Test ID(s) | Test location | Result |
@@ -56,6 +76,7 @@ and `python3` (standard library only).
 | FR-13 Web client: accounts and currencies | T-FR13/15 static client, Vitest money/App tests | `tests/acceptance.py`, `frontend/src/money.test.ts`, `frontend/src/App.test.tsx` | PASS |
 | FR-14 Web client: transfer and idempotency | Vitest destination/key tests; T-FR13/15 client served | `frontend/src/transfer.test.ts`, `frontend/src/App.test.tsx`, `tests/acceptance.py` | PASS (jsdom) |
 | FR-15 Web client: verification and integrity display | Vitest App integrity tests; T-FR13/15 client served | `frontend/src/App.test.tsx`, `tests/acceptance.py` | PASS (jsdom) |
+| FR-16 Web client: read-only admin panel | T-FR16; 4 AdminPanel tests; backend `adminRouteForwardsToIndex` | `tests/acceptance.py`, `frontend/src/AdminPanel.test.tsx`, `ProofLedgerIntegrationTest` | PASS (HTTP + jsdom; not viewed in a real browser) |
 | NFR-01 Correctness / test-first | All suites and handoffs | build and agent logs | PASS |
 | NFR-02 Idempotency | T-FR06, concurrent duplicate key | `tests/acceptance.py`, `TransferConcurrencyAndRollbackTest` | PASS |
 | NFR-03 Money precision | T-FR02/T-FR04 fractional cases, money tests | `tests/acceptance.py`, `money.test.ts` | PASS |

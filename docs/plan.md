@@ -50,14 +50,21 @@ dependencies.
       pass and invalid-config startup fails as required. Code Reviewer:
       APPROVE WITH COMMENTS after the F-1 client idempotency-key bug was fixed
       and covered by regression tests.
+- [x] Read-only admin panel added at `/admin`: FR-16, design section 10 and ADR
+      0002, backend `/admin` forward, frontend admin panel, security OPS-08,
+      QA `T-FR16` (with H2 acceptance script overrides fixed), and Code Reviewer
+      APPROVE WITH COMMENTS (`docs/reviews/admin-panel-review.md`).
+      Verified on the integrated tree: 11 domain + 29 app tests, 15 frontend
+      tests, and acceptance 14 + 1 + invalid config PASS.
 
 ## Final integration note
 
 What works: local test-money ledger with `KES` default and `USD` enabled, extra
 2-decimal ISO 4217 currencies through configuration, same-currency transfers,
 strict `Idempotency-Key` replay/conflict handling, append-only entries, derived
-balances, per-currency integrity, a React client served by Spring Boot, and
-OpenJML code-correctness checks on `LedgerLaws`.
+balances, per-currency integrity, a React client served by Spring Boot, a
+read-only `/admin` panel using existing GET endpoints, and OpenJML
+code-correctness checks on `LedgerLaws`.
 
 What was checked: `mvn -B verify`, `npm test`, `npm run build`,
 `tests/run-acceptance.sh`, and `scripts/verify-openjml.sh` (OpenJML 21.0.30
@@ -69,6 +76,12 @@ performance under NFR-09 limits, and production controls (authentication,
 HTTPS, restricted DB roles, backups). Those gaps are listed in
 `docs/risk-review.md` and `SECURITY.md`.
 
+Release workflow: local changes are collected on a versioned release branch
+(`release/v0.1.0`) from role branches after QA and Code Reviewer approval, then
+merged to `main` by pull request and tagged `v0.1.0`. `main` holds released work
+only. See `docs/workflow.md`.
+
 Open items: `agents/qa-engineer.md` item 8 still mentions a stored per-transfer
 proof certificate, which is obsolete under the current brief; the file owner
-should update it. No branches pushed or merged to `origin/main` by this session.
+should update it. The admin panel has no login in this local version; OPS-08
+requires authentication before any shared-host or public use.
