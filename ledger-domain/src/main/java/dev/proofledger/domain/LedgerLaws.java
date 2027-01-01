@@ -54,6 +54,7 @@ public final class LedgerLaws {
     //@ requires destination >= 0 && destination <= MAX_BALANCE;
     //@ requires amount > 0 && amount <= MAX_AMOUNT;
     //@ requires source >= amount;
+    //@ requires destination + amount <= MAX_BALANCE;
     //@ requires source + destination + amount <= MAX_BALANCE * 2;
     //@ ensures \result == true;
     public static boolean conservation(long source, long destination, long amount) {

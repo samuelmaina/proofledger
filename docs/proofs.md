@@ -44,9 +44,43 @@ scripts/verify-openjml.sh
 scripts/verify-openjml.sh --strict
 ```
 
-Result on 2026-12-30: OpenJML 21.0.30 was not installed on this machine. The
-non-strict script exited 0 and printed that it skipped the proof check. The
-strict script must fail when OpenJML is missing.
+OpenJML 21.0.30 (macos-x86_64 build) is installed in `.tools/openjml` and the
+script uses it directly.
+
+Result on 2026-12-30: OpenJML 21.0.30 was not installed on this machine, so the
+non-strict script skipped the check.
+
+Result on 2027-01-01 (first check, before the fix):
+
+```bash
+scripts/verify-openjml.sh
+```
+
+OpenJML reported **3 verification failures** in
+`LedgerLaws.conservation(source, destination, amount)`: the call
+`debit(destination, amount)` needs the precondition
+`destination + amount <= MAX_BALANCE`, and the `conservation` contract did not
+require it. Exit code 6.
+
+The `conservation` contract now requires `destination + amount <= MAX_BALANCE`,
+which is also checked at run time by `debit`. JUnit tests cover the boundary and
+the destination-overflow rejection (`conservationRejectsDestinationOverflow`,
+`conservationWorksAtBoundary`).
+
+Result on 2027-01-01 (after the fix):
+
+```bash
+OPENJML_HOME=.tools/openjml scripts/verify-openjml.sh
+```
+
+Output: `OpenJML code-correctness check completed.` with exit code 0. No
+verification failures or warnings from OpenJML.
+
+`mvn -B -pl ledger-domain test` passed with all `LedgerLawsTest` and
+`TransferRulesTest` tests green (exit 0).
+
+`scripts/verify-openjml.sh --strict` exits 1 when OpenJML is missing, as
+required by the runbook.
 
 ## Limits
 
