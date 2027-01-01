@@ -12,7 +12,7 @@
 
     <artifactId>app</artifactId>
     <name>ProofLedger app</name>
-    <description>Spring Boot REST API, JDBC, H2, and static React assets.</description>
+    <description>Spring Boot REST API, JDBC, PostgreSQL, and static React assets.</description>
 
     <dependencies>
         <dependency>
@@ -26,6 +26,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>com.h2database</groupId>
