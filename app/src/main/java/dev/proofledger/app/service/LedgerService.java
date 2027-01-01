@@ -70,13 +70,6 @@ public class LedgerService {
                 row.openingBalanceMinor(), row.version(), row.createdAt());
     }
 
-    public AccountResponse getAccount(long id) {
-        var row = accountRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("account not found"));
-        return new AccountResponse(row.id(), row.name(), row.currency(), row.openingBalanceMinor(),
-                accountRepository.derivedBalance(row.id()), row.version(), row.createdAt());
-    }
-
     public List<AccountResponse> listAccounts(Optional<String> currency) {
         Optional<String> normalized = currency.map(c -> catalog.requireEnabled(c));
         return accountRepository.findAll(normalized).stream()
@@ -288,7 +281,8 @@ public class LedgerService {
     }
 
     private void validateKey(String key) {
-        if (key == null || key.isBlank() || key.length() > 80 || key.chars().anyMatch(Character::isWhitespace)) {
+        if (key == null || key.isEmpty() || key.length() > 80
+                || key.chars().anyMatch(ch -> ch <= 0x20 || ch >= 0x7F)) {
             throw new TransferValidationException("Idempotency-Key must be 1 to 80 visible characters");
         }
     }

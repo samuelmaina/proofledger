@@ -4,8 +4,9 @@ import dev.proofledger.app.dto.AccountResponse;
 import dev.proofledger.app.dto.CreateAccountRequest;
 import dev.proofledger.app.service.LedgerService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,17 +26,12 @@ public class AccountController {
     }
 
     @PostMapping
-    public AccountResponse create(@Valid @RequestBody CreateAccountRequest request) {
-        return service.createAccount(request);
+    public ResponseEntity<AccountResponse> create(@Valid @RequestBody CreateAccountRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createAccount(request));
     }
 
     @GetMapping
-    public List<AccountResponse> list(@RequestParam(required = false) String currency) {
+    public List<AccountResponse> list(@RequestParam(name = "currency", required = false) String currency) {
         return service.listAccounts(Optional.ofNullable(currency));
-    }
-
-    @GetMapping("/{id}")
-    public AccountResponse get(@PathVariable long id) {
-        return service.getAccount(id);
     }
 }
