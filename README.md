@@ -15,13 +15,13 @@ per-currency reconciliation. There is no per-transaction proof certificate.
 
 ## Screenshots
 
-Ledger view:
+User dashboard:
 
-![ProofLedger ledger view](docs/images/proofledger-ledger.png)
+![ProofLedger user dashboard](docs/images/proofledger-ledger.png)
 
-Admin view:
+Admin dashboard:
 
-![ProofLedger admin view](docs/images/proofledger-admin.png)
+![ProofLedger admin dashboard](docs/images/proofledger-admin.png)
 
 ## What it does
 
