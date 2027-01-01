@@ -31,8 +31,9 @@ and `python3` (standard library only).
   - Invalid config: **PASS** (exit 1, `invalid or non-2-decimal ISO 4217
     currency in configuration: JPY`).
 - Java tests: `mvn -B verify` -> ledger-domain 11 tests, app 28 tests, 0 failures.
-- Frontend tests: `npm test` -> 3 files, 9 tests, 0 failures; `npm run build`
-  succeeds and the packaged jar contains `BOOT-INF/classes/static/index.html`.
+- Frontend tests: `npm test` -> 3 files, 11 tests, 0 failures after the F-1
+  regression tests were added; `npm run build` succeeds and the packaged jar
+  contains `BOOT-INF/classes/static/index.html`.
 - OpenJML: `scripts/verify-openjml.sh` -> `OpenJML code-correctness check
   completed.` (exit 0) with OpenJML 21.0.30 in `.tools/openjml`.
 
