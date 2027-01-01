@@ -4,7 +4,7 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-JAR="$ROOT_DIR/app/target/app-0.1.0-SNAPSHOT.jar"
+JAR="$ROOT_DIR/app/target/app-0.2.0-SNAPSHOT.jar"
 JAVA_BIN="java"
 if [[ -n "${JAVA_HOME:-}" && -x "$JAVA_HOME/bin/java" ]]; then
   JAVA_BIN="$JAVA_HOME/bin/java"

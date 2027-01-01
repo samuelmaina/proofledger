@@ -65,7 +65,7 @@ Then build and start the app:
 
 ```bash
 mvn -B verify
-java -jar app/target/app-0.1.0-SNAPSHOT.jar
+java -jar app/target/app-0.2.0-SNAPSHOT.jar
 ```
 
 The app creates its tables from `schema.sql` on startup. It binds to localhost and
@@ -73,8 +73,15 @@ connects to `jdbc:postgresql://127.0.0.1:5432/proofledger` as `proofledger` with
 password by default. To use another database, set `PROOFLEDGER_DB_URL`,
 `PROOFLEDGER_DB_USER`, and `PROOFLEDGER_DB_PASSWORD`.
 
+Local authentication is enabled. Bootstrap accounts are `admin` / `proofledger-admin`
+(ADMIN) and `demo` / `proofledger-demo` (USER). Override them with
+`PROOFLEDGER_ADMIN_PASSWORD` and `PROOFLEDGER_DEMO_PASSWORD`. The JWT signing
+secret is `proofledger-local-demo-jwt-secret-change-me-now` by default; set
+`PROOFLEDGER_JWT_SECRET` to at least 32 bytes before any shared use.
+
 Open `http://127.0.0.1:8080/` for the ledger client, or
-`http://127.0.0.1:8080/admin` for the read-only admin panel.
+`http://127.0.0.1:8080/admin` for the read-only admin panel. API calls require
+`Authorization: Bearer <jwt>` except `POST /api/auth/login`.
 
 Check that the packaged app serves the admin route:
 
@@ -82,9 +89,8 @@ Check that the packaged app serves the admin route:
 curl -s http://127.0.0.1:8080/admin | grep -q "<title>ProofLedger</title>" && echo ADMIN_OK
 ```
 
-Expected result: `ADMIN_OK`. The admin panel is read-only and has no login in this
-version. It uses existing GET endpoints only. It is for local operator inspection
-on localhost; add authentication and authorization before any shared deployment.
+Expected result: `ADMIN_OK`. The admin panel is read-only. Ledger data and local
+users are never changed from the UI; admin routes require an ADMIN JWT.
 
 ## Run Java tests against PostgreSQL
 

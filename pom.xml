@@ -6,7 +6,7 @@
 
     <groupId>dev.proofledger</groupId>
     <artifactId>proofledger</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>ProofLedger</name>
     <description>Small multi-currency test-money ledger with code-correctness checks.</description>
