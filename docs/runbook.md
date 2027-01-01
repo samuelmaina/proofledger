@@ -7,6 +7,7 @@ Owner: Platform Engineer.
 - JDK 21
 - Maven 3.9 or newer
 - Node 22 and npm (build prerequisite only; the app does not need Node at run time)
+- PostgreSQL 14 or newer, running locally, to run the app (Java tests use in-memory H2)
 - OpenJML 21.0.30 only for the code-correctness check (for example in `.tools/openjml`
   or via `OPENJML_HOME`)
 
@@ -50,13 +51,44 @@ The Vite dev server on port 5173 proxies `/api` to the Spring Boot API on
 
 ## Run the app
 
+Create the local database once (as the local PostgreSQL superuser):
+
+```bash
+psql -d postgres -tAc "select 1 from pg_roles where rolname='proofledger'" | grep -q 1 \
+  || psql -d postgres -c "create role proofledger login"
+psql -d postgres -tAc "select 1 from pg_database where datname='proofledger'" | grep -q 1 \
+  || createdb -O proofledger proofledger
+psql -d proofledger -c "alter schema public owner to proofledger"
+```
+
+Then build and start the app:
+
 ```bash
 mvn -B verify
 java -jar app/target/app-0.1.0-SNAPSHOT.jar
 ```
 
-Open `http://127.0.0.1:8080/`. The app binds to localhost by default. Local H2 file
-data lives under `data/` and is ignored by Git.
+The app creates its tables from `schema.sql` on startup. It binds to localhost and
+connects to `jdbc:postgresql://127.0.0.1:5432/proofledger` as `proofledger` with no
+password by default. To use another database, set `PROOFLEDGER_DB_URL`,
+`PROOFLEDGER_DB_USER`, and `PROOFLEDGER_DB_PASSWORD`.
+
+Open `http://127.0.0.1:8080/`.
+
+## Run Java tests against PostgreSQL
+
+The default `mvn -B test` profile uses in-memory H2. To run the same app tests against
+a local PostgreSQL test database:
+
+```bash
+psql -d postgres -tAc "select 1 from pg_database where datname='proofledger_test'" | grep -q 1 \
+  || createdb -O proofledger proofledger_test
+psql -d proofledger_test -c "alter schema public owner to proofledger"
+mvn -B test \
+  -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/proofledger_test \
+  -Dspring.datasource.driver-class-name=org.postgresql.Driver \
+  -Dspring.datasource.username=proofledger -Dspring.datasource.password=
+```
 
 ## Verify OpenJML code-correctness proofs
 
@@ -93,7 +125,11 @@ scripts/agent-worktree.sh clean proof-engineer openjml-fix
 
 ## Reset the demo database
 
-Stop the app, then delete the H2 files under `data/` and start again.
+Stop the app, then clear the schema and start again:
+
+```bash
+psql -d proofledger -c "drop schema public cascade; create schema public authorization proofledger;"
+```
 
 ## Known limits
 
@@ -102,5 +138,6 @@ Stop the app, then delete the H2 files under `data/` and start again.
 - No foreign exchange or cross-currency transfers.
 - JML/OpenJML proves the contracts written on `LedgerLaws`, not the whole system.
 - Append-only ledger entries are enforced by code paths, tests, and integrity checks.
-  The local H2 demo does not add separate database permissions.
+  The local PostgreSQL demo role owns the database and has full rights; production
+  needs a restricted database role with only INSERT/SELECT on ledger tables.
 - The browser was not tested in a real browser here; client tests run in jsdom.
