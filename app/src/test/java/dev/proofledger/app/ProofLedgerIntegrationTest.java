@@ -11,7 +11,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
@@ -39,6 +42,9 @@ class ProofLedgerIntegrationTest {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     // FR-01
     @Test
@@ -445,33 +451,25 @@ class ProofLedgerIntegrationTest {
         long account = insertAccount("Valid", "KES", 100);
         long other = insertAccount("Other", "KES", 0);
         long transferId = insertTransfer("valid-key", account, other, "KES", 100);
+        var now = java.sql.Timestamp.from(Instant.now());
 
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into accounts (name, currency, opening_balance_minor, created_at, version) values ('x','KES',-1,?,0)")
-                        .param(java.sql.Timestamp.from(Instant.now())).update());
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into accounts (name, currency, opening_balance_minor, created_at, version) values ('x','kes',1,?,0)")
-                        .param(java.sql.Timestamp.from(Instant.now())).update());
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into accounts (name, currency, opening_balance_minor, created_at, version) values ('x','K1',1,?,0)")
-                        .param(java.sql.Timestamp.from(Instant.now())).update());
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into transfers (idempotency_key, source_account_id, destination_account_id, currency, amount_minor, created_at) values (?,?,?,?,?,?)")
-                        .params("zero-amount", account, other, "KES", 0L, java.sql.Timestamp.from(Instant.now())).update());
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into transfers (idempotency_key, source_account_id, destination_account_id, currency, amount_minor, created_at) values (?,?,?,?,?,?)")
-                        .params("same-account", account, account, "KES", 10L, java.sql.Timestamp.from(Instant.now())).update());
+        assertRowRejected("insert into accounts (name, currency, opening_balance_minor, created_at, version) values ('x','KES',-1,?,0)", now);
+        assertRowRejected("insert into accounts (name, currency, opening_balance_minor, created_at, version) values ('x','kes',1,?,0)", now);
+        assertRowRejected("insert into accounts (name, currency, opening_balance_minor, created_at, version) values ('x','K1',1,?,0)", now);
+        assertRowRejected("insert into transfers (idempotency_key, source_account_id, destination_account_id, currency, amount_minor, created_at) values (?,?,?,?,?,?)", "zero-amount", account, other, "KES", 0L, now);
+        assertRowRejected("insert into transfers (idempotency_key, source_account_id, destination_account_id, currency, amount_minor, created_at) values (?,?,?,?,?,?)", "same-account", account, account, "KES", 10L, now);
         jdbc.sql("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)")
-                .params(transferId, other, "DEBIT", 100L, "KES", java.sql.Timestamp.from(Instant.now())).update();
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)")
-                        .params(transferId, account, "DEBIT", 100L, "KES", java.sql.Timestamp.from(Instant.now())).update());
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)")
-                        .params(transferId, other, "OTHER", 100L, "KES", java.sql.Timestamp.from(Instant.now())).update());
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbc.sql("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)")
-                        .params(transferId, account, "CREDIT", 0L, "KES", java.sql.Timestamp.from(Instant.now())).update());
+                .params(transferId, other, "DEBIT", 100L, "KES", now).update();
+        assertRowRejected("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)", transferId, account, "DEBIT", 100L, "KES", now);
+        assertRowRejected("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)", transferId, other, "OTHER", 100L, "KES", now);
+        assertRowRejected("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)", transferId, account, "CREDIT", 0L, "KES", now);
+    }
+
+    private void assertRowRejected(String sql, Object... params) {
+        TransactionTemplate nested = new TransactionTemplate(transactionManager);
+        nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+        assertThrows(DataIntegrityViolationException.class,
+                () -> nested.executeWithoutResult(status -> jdbc.sql(sql).params(params).update()));
     }
 
     @Test
@@ -501,14 +499,14 @@ class ProofLedgerIntegrationTest {
     private long insertAccount(String name, String currency, long opening) {
         var kh = new org.springframework.jdbc.support.GeneratedKeyHolder();
         jdbc.sql("insert into accounts (name, currency, opening_balance_minor, created_at, version) values (?,?,?,?,0)")
-                .params(name, currency, opening, java.sql.Timestamp.from(Instant.now())).update(kh);
+                .params(name, currency, opening, java.sql.Timestamp.from(Instant.now())).update(kh, "id");
         return kh.getKey().longValue();
     }
 
     private long insertTransfer(String key, long source, long destination, String currency, long amount) {
         var kh = new org.springframework.jdbc.support.GeneratedKeyHolder();
         jdbc.sql("insert into transfers (idempotency_key, source_account_id, destination_account_id, currency, amount_minor, created_at) values (?,?,?,?,?,?)")
-                .params(key, source, destination, currency, amount, java.sql.Timestamp.from(Instant.now())).update(kh);
+                .params(key, source, destination, currency, amount, java.sql.Timestamp.from(Instant.now())).update(kh, "id");
         return kh.getKey().longValue();
     }
 

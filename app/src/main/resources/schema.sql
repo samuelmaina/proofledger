@@ -6,7 +6,7 @@ create table if not exists accounts (
     created_at timestamp with time zone not null,
     version bigint not null default 0,
     constraint accounts_name_check check (char_length(trim(name)) between 1 and 80),
-    constraint accounts_currency_check check (char_length(currency) = 3 and regexp_like(currency, '^[A-Z]{3}$')),
+    constraint accounts_currency_check check (char_length(currency) = 3 and currency ~ '^[A-Z]{3}$'),
     constraint accounts_opening_balance_check check (opening_balance_minor >= 0 and opening_balance_minor <= 1000000000000)
 );
 
@@ -21,7 +21,7 @@ create table if not exists transfers (
     foreign key (source_account_id) references accounts(id),
     foreign key (destination_account_id) references accounts(id),
     constraint transfers_distinct_accounts_check check (source_account_id <> destination_account_id),
-    constraint transfers_currency_check check (char_length(currency) = 3 and regexp_like(currency, '^[A-Z]{3}$')),
+    constraint transfers_currency_check check (char_length(currency) = 3 and currency ~ '^[A-Z]{3}$'),
     constraint transfers_amount_check check (amount_minor > 0 and amount_minor <= 1000000000000)
 );
 
@@ -36,7 +36,7 @@ create table if not exists ledger_entries (
     foreign key (transfer_id) references transfers(id),
     foreign key (account_id) references accounts(id),
     constraint ledger_entries_direction_check check (direction in ('DEBIT', 'CREDIT')),
-    constraint ledger_entries_currency_check check (char_length(currency) = 3 and regexp_like(currency, '^[A-Z]{3}$')),
+    constraint ledger_entries_currency_check check (char_length(currency) = 3 and currency ~ '^[A-Z]{3}$'),
     constraint ledger_entries_amount_check check (amount_minor > 0 and amount_minor <= 1000000000000),
     constraint ledger_entries_transfer_direction_unique unique (transfer_id, direction)
 );

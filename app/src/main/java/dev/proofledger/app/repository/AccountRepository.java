@@ -22,8 +22,8 @@ public class AccountRepository {
                 insert into accounts (name, currency, opening_balance_minor, created_at, version)
                 values (?, ?, ?, ?, 0)
                 """)
-                .params(name, currency, openingBalanceMinor, createdAt)
-                .update(keyHolder);
+                .params(name, currency, openingBalanceMinor, java.sql.Timestamp.from(createdAt))
+                .update(keyHolder, "id");
         long id = keyHolder.getKey().longValue();
         return new AccountRow(id, name, currency, openingBalanceMinor, createdAt, 0L);
     }
