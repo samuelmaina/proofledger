@@ -32,4 +32,15 @@ class LedgerLawsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> LedgerLaws.debit(LedgerLaws.MAX_BALANCE, 1L));
     }
+
+    @Test
+    void conservationRejectsDestinationOverflow() {
+        assertThrows(IllegalArgumentException.class,
+                () -> LedgerLaws.conservation(1_000L, LedgerLaws.MAX_BALANCE, 1L));
+    }
+
+    @Test
+    void conservationWorksAtBoundary() {
+        assertTrue(LedgerLaws.conservation(225L, LedgerLaws.MAX_BALANCE - 225L, 225L));
+    }
 }
