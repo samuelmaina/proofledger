@@ -36,7 +36,7 @@ jobs:
         run: mvn -B verify
 
       - name: Check packaged frontend
-        run: unzip -l app/target/app-0.1.0-SNAPSHOT.jar | grep -q 'BOOT-INF/classes/static/index.html'
+        run: unzip -l app/target/app-0.2.0-SNAPSHOT.jar | grep -q 'BOOT-INF/classes/static/index.html'
 
       - name: OpenJML proof check (non-strict when tool is absent)
         run: scripts/verify-openjml.sh
