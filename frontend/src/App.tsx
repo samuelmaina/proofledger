@@ -1,383 +1,729 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type Account, type Integrity, type Transfer, type TransferSummary } from './api';
-import AdminPanel from './AdminPanel';
-import { formatMinor, parseMajorToMinor } from './money';
-import { destinationOptions, IdempotencyKeyStore } from './transfer';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api, type Account, type AuthUser, type CurrencyItem, type Integrity, type Transfer, type TransferSummary } from './api';
+import { applyTheme, persistTheme, readStoredAccent, readStoredTheme } from './theme';
+import { destinationOptions } from './transfer';
+import { getStoredToken, setStoredToken } from './api';
+import AppHeader, { Footer } from './AppHeader';
+import LoginPage from './LoginPage';
+import ForbiddenPage from './ForbiddenPage';
 
-export default function App() {
-  const path = window.location.pathname.replace(/\/+$/, '');
-  return path === '/admin' ? <AdminPanel /> : <LedgerApp />;
+function formatMinor(amountMinor: number, currency: string): string {
+  const major = amountMinor / 100;
+  if (currency === 'USD') {
+    return `$ ${major.toFixed(2)}`;
+  }
+  if (currency === 'KES') {
+    return `KSh ${major.toFixed(2)}`;
+  }
+  return `${currency} ${major.toFixed(2)}`;
 }
 
-function LedgerApp() {
-  const [currencies, setCurrencies] = useState<string[]>([]);
+function randomIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export default function App() {
+  const [session, setSession] = useState<AuthUser | null>(null);
+  const [checking, setChecking] = useState(() => Boolean(getStoredToken()));
+
+  useEffect(() => {
+    const handler = () => setSession(null);
+    window.addEventListener('proofledger:unauthorized', handler);
+    return () => window.removeEventListener('proofledger:unauthorized', handler);
+  }, []);
+
+  useEffect(() => {
+    applyTheme(readStoredTheme(), readStoredAccent());
+  }, []);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) {
+      setChecking(false);
+      return;
+    }
+    let cancelled = false;
+    api
+      .me()
+      .then((user) => {
+        if (!cancelled) setSession(user);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStoredToken(null);
+          setSession(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleLogin(username: string, password: string): Promise<void> {
+    const result = await api.login(username, password);
+    setStoredToken(result.token);
+    persistTheme(readStoredTheme(), readStoredAccent());
+    setSession(result.user);
+  }
+
+  async function handleLogout(): Promise<void> {
+    try {
+      await api.logout();
+    } catch {
+      // The local session is cleared regardless of the server response.
+    }
+    setStoredToken(null);
+    setSession(null);
+  }
+
+  if (checking) {
+    return (
+      <div className="app flex min-h-screen items-center justify-center">
+        <div className="card flex items-center gap-3 px-6 py-5">
+          <span className="spinner" aria-hidden="true" />
+          <span>Checking session…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
+  if (window.location.pathname.startsWith('/admin')) {
+    if (session.role !== 'ADMIN') {
+      return <ForbiddenPage session={session} onLogout={handleLogout} />;
+    }
+    return <AdminPanel session={session} onLogout={handleLogout} />;
+  }
+
+  return <LedgerApp session={session} onLogout={handleLogout} />;
+}
+
+function LedgerApp({ session, onLogout }: { session: AuthUser; onLogout: () => void }) {
+  const [currencies, setCurrencies] = useState<Record<string, number>>({});
   const [defaultCurrency, setDefaultCurrency] = useState('KES');
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [transfers, setTransfers] = useState<TransferSummary[]>([]);
   const [integrity, setIntegrity] = useState<Integrity | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const [accountName, setAccountName] = useState('');
-  const [accountCurrency, setAccountCurrency] = useState('');
-  const [openingText, setOpeningText] = useState('0');
-  const [accountError, setAccountError] = useState<string | null>(null);
-
   const [sourceId, setSourceId] = useState<number | null>(null);
   const [destinationId, setDestinationId] = useState<number | null>(null);
-  const [amountText, setAmountText] = useState('');
-  const [transferError, setTransferError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [accountCurrency, setAccountCurrency] = useState('');
+  const [accountOpening, setAccountOpening] = useState('0.00');
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const keyStore = useRef(new IdempotencyKeyStore());
-  const replayedIds = useRef<Set<number>>(new Set());
+  const source = accounts.find((account) => account.id === sourceId) ?? null;
+  const destination = accounts.find((account) => account.id === destinationId) ?? null;
+  const sourceCurrency = source?.currency;
+  const destinationCurrency = destination?.currency;
+  const sameCurrency = Boolean(sourceCurrency && destinationCurrency && sourceCurrency === destinationCurrency);
+  const destinations = useMemo(() => destinationOptions(accounts, sourceId), [accounts, sourceId]);
 
-  const refresh = useCallback(async () => {
-    const [accountList, summaryList, integrityReport] = await Promise.all([
+  const totals = useMemo(() => {
+    const result = new Map<string, { opening: number; current: number }>();
+    for (const account of accounts) {
+      const current = result.get(account.currency) ?? { opening: 0, current: 0 };
+      current.opening += account.openingBalanceMinor;
+      current.current += account.balanceMinor;
+      result.set(account.currency, current);
+    }
+    return [...result.entries()];
+  }, [accounts]);
+
+  const summaryTotals = integrity?.totals?.length
+    ? integrity.totals.map((total) => [
+        total.currency,
+        { opening: total.totalOpeningBalanceMinor, current: total.totalBalanceMinor },
+      ] as [string, { opening: number; current: number }])
+    : totals;
+
+  async function refreshAll() {
+    const [currencyResponse, accountList, transferList, integrityResponse] = await Promise.all([
+      api.getCurrencies(),
       api.getAccounts(),
       api.getTransfers(),
       api.getIntegrity(),
     ]);
-    const detailed = await Promise.all(
-      summaryList.map((summary: TransferSummary) => api.getTransfer(summary.id)),
-    );
+    const currencyMap: Record<string, number> = {};
+    for (const currency of currencyResponse.currencies) {
+      currencyMap[currency.code] = currency.decimals;
+    }
+    setCurrencies(currencyMap);
+    setDefaultCurrency(currencyResponse.defaultCurrency);
     setAccounts(accountList);
-    setTransfers(detailed);
-    setIntegrity(integrityReport);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    async function init() {
-      try {
-        const catalogue = await api.getCurrencies();
-        if (!active) return;
-        setCurrencies(catalogue.currencies.map((item) => item.code));
-        setDefaultCurrency(catalogue.defaultCurrency);
-        setAccountCurrency(catalogue.defaultCurrency);
-        await refresh();
-      } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'Could not load data.');
-      }
-    }
-    void init();
-    return () => {
-      active = false;
-    };
-  }, [refresh]);
-
-  const destinations = useMemo(
-    () => destinationOptions(accounts, sourceId),
-    [accounts, sourceId],
-  );
-
-  const selectedSource = accounts.find((account) => account.id === sourceId) ?? null;
-
-  async function handleCreateAccount(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAccountError(null);
-    setError(null);
-    const name = accountName.trim();
-    if (name.length < 1 || name.length > 80) {
-      setAccountError('Name must be 1 to 80 characters.');
-      return;
-    }
-    const openingMinor = parseMajorToMinor(openingText);
-    if (openingMinor === null) {
-      setAccountError('Enter an amount with at most 2 decimal places, for example 25.50.');
-      return;
-    }
-    const currency = accountCurrency || defaultCurrency;
-    if (!currencies.includes(currency)) {
-      setAccountError('Choose an enabled currency.');
-      return;
-    }
-    try {
-      const created = await api.createAccount({ name, currency, openingBalanceMinor: openingMinor });
-      setAccountName('');
-      setOpeningText('0');
-      setNotice(`Account #${created.id} created in ${created.currency}.`);
-      await refresh();
-    } catch (err) {
-      setAccountError(err instanceof Error ? err.message : 'Could not create the account.');
+    setTransfers(transferList);
+    setIntegrity(integrityResponse);
+    if (!accountCurrency) {
+      setAccountCurrency(currencyResponse.defaultCurrency);
     }
   }
 
-  async function handleCreateTransfer(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    let cancelled = false;
+    refreshAll()
+      .then(() => {
+        if (!cancelled) setError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load ledger data.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function createAccount(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setTransferError(null);
+    setBusy(true);
     setError(null);
-    if (sourceId === null || destinationId === null) {
-      setTransferError('Choose a source and a destination account.');
-      return;
-    }
-    const allowed = destinations.some((account) => account.id === destinationId);
-    if (!allowed) {
-      setTransferError('Destination must be another account in the same currency.');
-      return;
-    }
-    const amountMinor = parseMajorToMinor(amountText);
-    if (amountMinor === null || amountMinor <= 0) {
-      setTransferError('Enter a positive amount with at most 2 decimal places.');
-      return;
-    }
-    const request = { sourceAccountId: sourceId, destinationAccountId: destinationId, amountMinor };
-    const key = keyStore.current.keyFor(request);
-    setSubmitting(true);
+    setMessage(null);
     try {
-      const transfer = await api.createTransfer(key, request);
-      // The attempt finished; the next submit is a new attempt and needs a new key.
-      keyStore.current.complete();
-      if (transfer.replayed) {
-        replayedIds.current.add(transfer.id);
-        setNotice(`Replayed transfer #${transfer.id}. It was already recorded, so no new entries were added.`);
-      } else {
-        replayedIds.current.delete(transfer.id);
-        setNotice(`Transfer #${transfer.id} posted in ${transfer.currency}.`);
-      }
-      setAmountText('');
-      await refresh();
+      const openingBalanceMinor = Math.round(Number(accountOpening) * 100);
+      await api.createAccount({
+        name: accountName.trim(),
+        currency: accountCurrency,
+        openingBalanceMinor,
+      });
+      await refreshAll();
+      setAccountName('');
+      setAccountOpening('0.00');
+      setMessage('Account created.');
     } catch (err) {
-      setTransferError(err instanceof Error ? err.message : 'Could not post the transfer.');
-      // Keep the same key so a retry of this exact request is idempotent.
+      setError(err instanceof Error ? err.message : 'Could not create account.');
     } finally {
-      setSubmitting(false);
+      setBusy(false);
+    }
+  }
+
+  async function createTransfer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sourceId === null || destinationId === null || !amount) {
+      setError('Choose both accounts and an amount.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await api.createTransfer(randomIdempotencyKey(), {
+        sourceAccountId: sourceId,
+        destinationAccountId: destinationId,
+        amountMinor: Math.round(Number(amount) * 100),
+      });
+      await refreshAll();
+      setAmount('');
+      setMessage('Transfer posted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not post transfer.');
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <div className="app">
-      <header className="topbar">
-        <h1>ProofLedger</h1>
-        <div className="topbar-actions">
-          <p className="badge-test-money">Test money only</p>
-          <a href="/admin">Admin panel</a>
-        </div>
-      </header>
+      <AppHeader session={session} onLogout={onLogout} />
+      <main className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+        <section className="space-y-5">
+          <div className="card">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight">Summary</h2>
+                <p className="text-sm opacity-70">Totals are calculated separately for each currency.</p>
+              </div>
+              <span className={integrity?.ok ? 'integrity integrity-ok' : 'integrity integrity-bad'}>
+                {integrity
+                  ? integrity.ok
+                    ? 'Integrity: OK'
+                    : `Integrity: FAILED (${integrity.problems.length} problem${integrity.problems.length === 1 ? '' : 's'})`
+                  : 'Checking…'}
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {summaryTotals.map(([currency, totals]) => (
+                <div key={currency} className="metric-card">
+                  <p className="text-xs font-bold uppercase tracking-wider opacity-70">{currency}</p>
+                  <p className="mt-1 text-lg font-bold">
+                    {formatMinor(totals.current, currency)}
+                  </p>
+                  <p className="mt-1 text-xs opacity-65">
+                    Opening {formatMinor(totals.opening, currency)} · {accounts.filter((account) => account.currency === currency).length} accounts
+                  </p>
+                </div>
+              ))}
+              {totals.length === 0 && <p className="muted">No accounts yet.</p>}
+            </div>
+            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <p className="opacity-65">Accounts</p>
+                <p className="font-bold">{accounts.length}</p>
+              </div>
+              <div>
+                <p className="opacity-65">Transfers</p>
+                <p className="font-bold">{transfers.length}</p>
+              </div>
+              <div>
+                <p className="opacity-65">Checks</p>
+                <p className="font-bold">
+                  {integrity ? `${integrity.transfersChecked} transfers, ${integrity.accountsChecked} accounts` : '—'}
+                </p>
+              </div>
+            </div>
+          </div>
 
-      <p className="claim">
-        Core balance math is checked with JML contracts and OpenJML. Each transaction is
-        verified from the append-only ledger.
-      </p>
+          <div className="card">
+            <h2 className="text-xl font-bold tracking-tight">Accounts</h2>
+            <p className="text-sm opacity-70">
+              Each account has one currency. Opening balances are fixed at creation.
+            </p>
+            <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]" onSubmit={createAccount}>
+              <label className="sr-only" htmlFor="account-name">
+                Account name
+              </label>
+              <input
+                id="account-name"
+                className="input"
+                value={accountName}
+                onChange={(event) => setAccountName(event.target.value)}
+                placeholder="Account name"
+                maxLength={80}
+                required
+              />
+              {Object.keys(currencies).length > 0 ? (
+                <>
+                  <label className="sr-only" htmlFor="account-currency">
+                    Currency
+                  </label>
+                  <select
+                    id="account-currency"
+                    className="input"
+                    value={accountCurrency || defaultCurrency}
+                    onChange={(event) => setAccountCurrency(event.target.value)}
+                  >
+                    {Object.keys(currencies).map((currency) => (
+                      <option key={currency} value={currency}>
+                        {currency}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <p className="muted">Loading currencies…</p>
+              )}
+              <label className="sr-only" htmlFor="account-opening">
+                Opening balance
+              </label>
+              <input
+                id="account-opening"
+                className="input"
+                inputMode="decimal"
+                value={accountOpening}
+                onChange={(event) => setAccountOpening(event.target.value)}
+                placeholder="Opening balance"
+                required
+              />
+              <button type="submit" className="btn-primary" disabled={busy}>
+                Add account
+              </button>
+            </form>
 
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className="notice" role="status" aria-live="polite">
-          {notice}
-        </p>
-      )}
+            <ul className="mt-4 grid gap-2" aria-label="Accounts">
+              {accounts.map((account) => (
+                <li key={account.id} className="account-item">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{account.name}</p>
+                    <p className="text-xs opacity-65">
+                      #{account.id} · opened {formatMinor(account.openingBalanceMinor, account.currency)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold">{formatMinor(account.balanceMinor, account.currency)}</p>
+                    <p className="text-xs opacity-65">{account.currency}</p>
+                  </div>
+                </li>
+              ))}
+              {accounts.length === 0 && <li className="muted">No accounts yet.</li>}
+            </ul>
+          </div>
+        </section>
 
-      <main className="grid">
-        <section aria-labelledby="summary-heading" className="card">
-          <h2 id="summary-heading">Summary</h2>
+        <section className="space-y-5">
+          <div className="card">
+            <h2 className="text-xl font-bold tracking-tight">Transfer</h2>
+            <p className="text-sm opacity-70">
+              Transfers only between accounts with the same currency. Amounts are in major units and
+              stored as minor units.
+            </p>
+            <form className="mt-4 space-y-3" onSubmit={createTransfer}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="label">Source account</span>
+                  <select
+                    className="input"
+                    value={sourceId === null ? '' : String(sourceId)}
+                    onChange={(event) => setSourceId(event.target.value === '' ? null : Number(event.target.value))}
+                    required
+                  >
+                    <option value="">Choose source</option>
+                    {accounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        #{account.id} {account.name} ({account.currency}) — {formatMinor(account.balanceMinor, account.currency)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="label">Destination account (same currency)</span>
+                  <select
+                    className="input"
+                    value={destinationId === null ? '' : String(destinationId)}
+                    onChange={(event) => setDestinationId(event.target.value === '' ? null : Number(event.target.value))}
+                    required
+                  >
+                    <option value="">Choose destination</option>
+                    {destinations.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        #{account.id} {account.name} ({account.currency})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label className="block">
+                <span className="label">Amount (major units)</span>
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                  placeholder="0.00"
+                  required
+                />
+              </label>
+              {sourceCurrency && destinationCurrency && !sameCurrency && (
+                <p className="alert" role="alert">
+                  Cross-currency transfer rejected: {sourceCurrency} to {destinationCurrency}.
+                </p>
+              )}
+              <button type="submit" className="btn-primary" disabled={busy || !sameCurrency}>
+                Post transfer
+              </button>
+            </form>
+            {(message || error) && (
+              <p className={error ? 'alert mt-3' : 'notice mt-3'} role={error ? 'alert' : 'status'}>
+                {error ?? message}
+              </p>
+            )}
+          </div>
+
+          <div className="card">
+            <h2 className="text-xl font-bold tracking-tight">Transfer activity</h2>
+            <p className="text-sm opacity-70">
+              Each transfer posts one DEBIT to the source and one CREDIT to the destination.
+            </p>
+            <ol className="mt-4 space-y-2" aria-label="Transfer activity">
+              {transfers.map((transfer) => (
+                <li key={transfer.id} className="activity-item">
+                  <div>
+                    <p className="font-semibold">
+                      {formatMinor(transfer.amountMinor, transfer.currency)} · {transfer.currency}
+                    </p>
+                    <p className="text-xs opacity-65">
+                      #{transfer.id} · from {transfer.sourceAccountId} to {transfer.destinationAccountId}
+                    </p>
+                  </div>
+
+                </li>
+              ))}
+              {transfers.length === 0 && <li className="muted">No transfers yet.</li>}
+            </ol>
+          </div>
+
+          <div className="card">
+            <h2 className="text-xl font-bold tracking-tight">Verification</h2>
+            <p className="text-sm opacity-70">
+              The API recalculates every balance from opening balances plus ledger entries and
+              reconciles each currency separately. Core balance math is checked with JML contracts
+              and OpenJML.
+            </p>
+            {integrity?.problems?.length ? (
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+                {integrity.problems.map((problem, index) => (
+                  <li key={index}>{problem}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+interface AdminPanelProps {
+  session: AuthUser;
+  onLogout: () => void;
+}
+
+function AdminPanel({ session, onLogout }: AdminPanelProps) {
+  const [currencies, setCurrencies] = useState<CurrencyItem[]>([]);
+  const [defaultCurrency, setDefaultCurrency] = useState('');
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [integrity, setIntegrity] = useState<Integrity | null>(null);
+  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const catalogue = await api.getCurrencies();
+      const [accountList, transferSummaries, integrityReport, userList] = await Promise.all([
+        api.getAccounts(),
+        api.getTransfers(),
+        api.getIntegrity(),
+        api.getAdminUsers(),
+      ]);
+      const detailed = await Promise.all(transferSummaries.map((summary) => api.getTransfer(summary.id)));
+      setCurrencies(catalogue.currencies);
+      setDefaultCurrency(catalogue.defaultCurrency);
+      setAccounts(accountList);
+      setTransfers(detailed);
+      setIntegrity(integrityReport);
+      setUsers(userList);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load admin data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  return (
+    <div className="app">
+      <AppHeader session={session} onLogout={onLogout} adminView />
+      <main className="space-y-5">
+        <section className="card">
+          <h2 className="text-xl font-bold tracking-tight">Read-only overview</h2>
+          <p className="notice mt-2" role="status">
+            Local read-only admin panel. Ledger data and the local user list are read-only. Admin
+            access is required.
+          </p>
+          <p className="mt-2 text-sm opacity-70">
+            This panel never posts transfers or changes ledger data. It only reads accounts,
+            transfers, integrity, and local users.
+          </p>
+        </section>
+
+        <section className="card">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h3 className="text-lg font-bold tracking-tight">Integrity</h3>
+            <button type="button" className="btn-secondary compact" onClick={() => void loadData()} disabled={loading}>
+              {loading ? 'Refreshing…' : 'Refresh data'}
+            </button>
+          </div>
           {integrity === null ? (
             <p>Loading integrity…</p>
           ) : (
             <>
-              <p
-                className={`integrity ${integrity.ok ? 'integrity-ok' : 'integrity-bad'}`}
-                role="status"
-                aria-live="polite"
-              >
+              <span className={integrity.ok ? 'integrity integrity-ok' : 'integrity integrity-bad'}>
                 {integrity.ok
                   ? 'Integrity: OK'
                   : `Integrity: FAILED (${integrity.problems.length} problem${integrity.problems.length === 1 ? '' : 's'})`}
-              </p>
+              </span>
               {!integrity.ok && (
-                <ul className="problems">
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
                   {integrity.problems.map((problem, index) => (
                     <li key={index}>{problem}</li>
                   ))}
                 </ul>
               )}
-              <p>Accounts: {integrity.accountsChecked}</p>
-              <p>Transfers: {integrity.transfersChecked}</p>
-              <table className="totals">
-                <caption>Totals per currency (never combined)</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Currency</th>
-                    <th scope="col">Total balance</th>
-                    <th scope="col">Total opening</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {integrity.totals.map((total) => (
-                    <tr key={total.currency}>
-                      <th scope="row">{total.currency}</th>
-                      <td>{formatMinor(total.totalBalanceMinor, total.currency)}</td>
-                      <td>{formatMinor(total.totalOpeningBalanceMinor, total.currency)}</td>
+              <div className="mt-3 grid gap-2 text-sm">
+                <p>Accounts checked: {integrity.accountsChecked}</p>
+                <p>Transfers checked: {integrity.transfersChecked}</p>
+                <p>Problems: {integrity.problems.length}</p>
+              </div>
+              <div className="table-scroll mt-3">
+                <table className="data-table" aria-label="Totals per currency">
+                  <caption>Totals per currency (never combined)</caption>
+                  <thead>
+                    <tr>
+                      <th>Currency</th>
+                      <th>Total balance</th>
+                      <th>Total opening</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {integrity.totals.map((total) => (
+                      <tr key={total.currency}>
+                        <td>{total.currency}</td>
+                        <td>{formatMinor(total.totalBalanceMinor, total.currency)}</td>
+                        <td>{formatMinor(total.totalOpeningBalanceMinor, total.currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
         </section>
 
-        <section aria-labelledby="accounts-heading" className="card">
-          <h2 id="accounts-heading">Accounts</h2>
-          <ul className="accounts">
-            {accounts.map((account) => (
-              <li key={account.id}>
-                <span className="account-name">
-                  #{account.id} {account.name}
-                </span>
-                <span>{account.currency}</span>
-                <span>{formatMinor(account.balanceMinor, account.currency)}</span>
-                <span className="muted">
-                  opening {formatMinor(account.openingBalanceMinor, account.currency)}
-                </span>
-              </li>
-            ))}
-            {accounts.length === 0 && <li>No accounts yet.</li>}
-          </ul>
-
-          <form onSubmit={handleCreateAccount} aria-label="Create account" noValidate>
-            <h3>Create account</h3>
-            <label htmlFor="account-name">Account name</label>
-            <input
-              id="account-name"
-              value={accountName}
-              onChange={(event) => setAccountName(event.target.value)}
-              maxLength={120}
-              required
-            />
-            <label htmlFor="account-currency">Currency</label>
-            <select
-              id="account-currency"
-              value={accountCurrency || defaultCurrency}
-              onChange={(event) => setAccountCurrency(event.target.value)}
-            >
-              {currencies.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="account-opening">Opening balance (major units)</label>
-            <input
-              id="account-opening"
-              inputMode="decimal"
-              value={openingText}
-              onChange={(event) => setOpeningText(event.target.value)}
-            />
-            {accountError && (
-              <p className="field-error" role="alert">
-                {accountError}
-              </p>
-            )}
-            <button type="submit">Create account</button>
-          </form>
+        <section className="card">
+          <h3 className="text-lg font-bold tracking-tight">Currencies</h3>
+          <p className="mt-1 text-sm opacity-65">Default currency: {defaultCurrency || 'Loading…'}</p>
+          <div className="table-scroll mt-3">
+            <table className="data-table">
+              <caption>Enabled currencies</caption>
+              <thead>
+                <tr>
+                  <th>Currency</th>
+                  <th>Decimals</th>
+                </tr>
+              </thead>
+              <tbody>
+                {currencies.map((currency) => (
+                  <tr key={currency.code}>
+                    <td>{currency.code}</td>
+                    <td>{currency.decimals}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <section aria-labelledby="transfer-heading" className="card">
-          <h2 id="transfer-heading">Transfer</h2>
-          <form onSubmit={handleCreateTransfer} aria-label="Create transfer" noValidate>
-            <label htmlFor="transfer-source">Source account</label>
-            <select
-              id="transfer-source"
-              value={sourceId === null ? '' : String(sourceId)}
-              onChange={(event) => {
-                const next = event.target.value === '' ? null : Number(event.target.value);
-                setSourceId(next);
-                setDestinationId(null);
-              }}
-            >
-              <option value="">Choose source</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  #{account.id} {account.name} ({account.currency}) — {formatMinor(account.balanceMinor, account.currency)}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="transfer-destination">Destination account (same currency)</label>
-            <select
-              id="transfer-destination"
-              value={destinationId === null ? '' : String(destinationId)}
-              onChange={(event) => setDestinationId(event.target.value === '' ? null : Number(event.target.value))}
-              disabled={sourceId === null}
-            >
-              <option value="">Choose destination</option>
-              {destinations.map((account) => (
-                <option key={account.id} value={account.id}>
-                  #{account.id} {account.name} ({account.currency})
-                </option>
-              ))}
-            </select>
-            {selectedSource && destinations.length === 0 && (
-              <p className="muted">No other account in {selectedSource.currency} yet.</p>
-            )}
-            <label htmlFor="transfer-amount">Amount (major units)</label>
-            <input
-              id="transfer-amount"
-              inputMode="decimal"
-              value={amountText}
-              onChange={(event) => setAmountText(event.target.value)}
-            />
-            {transferError && (
-              <p className="field-error" role="alert">
-                {transferError}
-              </p>
-            )}
-            <button type="submit" disabled={submitting}>
-              {submitting ? 'Posting…' : 'Post transfer'}
-            </button>
-          </form>
+        <section className="card">
+          <h3 className="text-lg font-bold tracking-tight">Accounts</h3>
+          <div className="table-scroll mt-3">
+            <table className="data-table">
+              <caption>All accounts</caption>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Currency</th>
+                  <th>Opening</th>
+                  <th>Balance</th>
+                  <th>Version</th>
+                  <th>Created at</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <tr key={account.id}>
+                    <td>#{account.id}</td>
+                    <td>{account.name}</td>
+                    <td>{account.currency}</td>
+                    <td>{formatMinor(account.openingBalanceMinor, account.currency)}</td>
+                    <td>{formatMinor(account.balanceMinor, account.currency)}</td>
+                    <td>{account.version}</td>
+                    <td>{account.createdAt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <section aria-labelledby="activity-heading" className="card">
-          <h2 id="activity-heading">Transfer activity</h2>
-          <ul className="activity">
-            {transfers.map((transfer) => (
-              <li key={transfer.id}>
-                <div className="transfer-head">
-                  <strong>Transfer #{transfer.id}</strong>{' '}
-                  <span>
-                    {formatMinor(transfer.amountMinor, transfer.currency)} ({transfer.currency})
-                  </span>{' '}
-                  <span className="muted">
-                    account #{transfer.sourceAccountId} to #{transfer.destinationAccountId}
-                  </span>{' '}
-                  {replayedIds.current.has(transfer.id) && <span className="replayed">Replayed</span>}
-                </div>
-                <ul className="entries">
-                  {transfer.postings.map((posting, index) => (
-                    <li key={index}>
-                      {posting.direction} account #{posting.accountId}{' '}
-                      {formatMinor(posting.amountMinor, transfer.currency)}
-                      {posting.direction === 'DEBIT' ? ' (destination)' : ' (source)'}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-            {transfers.length === 0 && <li>No transfers yet.</li>}
-          </ul>
+        <section className="card">
+          <h3 className="text-lg font-bold tracking-tight">Transfer activity</h3>
+          <div className="table-scroll mt-3">
+            <table className="data-table">
+              <caption>All transfers and ledger entries</caption>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Currency</th>
+                  <th>Amount</th>
+                  <th>Source</th>
+                  <th>Destination</th>
+                  <th>Created at</th>
+                  <th>Entries</th>
+                </tr>
+              </thead>
+              <tbody>
+                {transfers.map((transfer) => (
+                  <tr key={transfer.id}>
+                    <td>#{transfer.id}</td>
+                    <td>{transfer.currency}</td>
+                    <td>{formatMinor(transfer.amountMinor, transfer.currency)}</td>
+                    <td>#{transfer.sourceAccountId}</td>
+                    <td>#{transfer.destinationAccountId}</td>
+                    <td>{transfer.createdAt}</td>
+                    <td>
+                      <ul className="entries">
+                        {transfer.postings.map((posting, index) => (
+                          <li key={index}>
+                            {posting.direction} account #{posting.accountId} {formatMinor(posting.amountMinor, transfer.currency)}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <section aria-labelledby="verification-heading" className="card">
-          <h2 id="verification-heading">Verification</h2>
-          <p>
-            Every posted transfer is recorded in the append-only ledger as one DEBIT entry to the
-            destination and one CREDIT entry to the source in the same currency. Balances and
-            per-currency totals are derived from opening balances plus ledger entries. The integrity
-            check recalculates them and reconciles each currency separately.
+        <section className="card">
+          <h3 className="text-lg font-bold tracking-tight">Local users</h3>
+          <p className="text-sm opacity-70">
+            Users are managed by an administrator through the API. This view is read-only.
           </p>
-          <p>
-            Core balance arithmetic is checked in plain Java with JML contracts and OpenJML. This is
-            a code-correctness proof, not a proof certificate for each transaction.
-          </p>
-          <p>
-            There is no proof certificate or proof inspector. The live integrity badge in the summary
-            shows the current result from <code>GET /api/integrity</code>.
-          </p>
+          <div className="table-scroll mt-3">
+            <table className="data-table">
+              <caption>Local users</caption>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Enabled</th>
+                  <th>Created at</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => (
+                  <tr key={user.id}>
+                    <td>{user.id}</td>
+                    <td>{user.username}</td>
+                    <td>{user.role}</td>
+                    <td>{user.enabled ? 'Yes' : 'No'}</td>
+                    <td>{user.createdAt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
+
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
       </main>
+      <Footer />
     </div>
   );
 }
+
+export { AdminPanel };

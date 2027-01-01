@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 
@@ -55,6 +55,13 @@ const transferDetail = {
 
 function installFetch(overrides: Record<string, unknown> = {}) {
   const payloads: Record<string, unknown> = {
+    '/api/auth/me': {
+      id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z',
+    },
+    '/api/admin/users': [
+      { id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z' },
+      { id: 2, username: 'demo', role: 'USER', enabled: true, createdAt: '2027-01-01T00:00:01Z' },
+    ],
     '/api/currencies': {
       defaultCurrency: 'KES',
       currencies: [
@@ -100,8 +107,13 @@ function installFetch(overrides: Record<string, unknown> = {}) {
   return { calls, fetchMock };
 }
 
+beforeEach(() => {
+  localStorage.setItem('proofledger.auth.token', 'test-token');
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
   window.history.pushState({}, '', '/');
 });
 
@@ -124,13 +136,16 @@ describe('AdminPanel', () => {
     expect(screen.getByRole('table', { name: 'All accounts' })).toBeInTheDocument();
     expect(screen.getByText('Ada Wallet')).toBeInTheDocument();
     expect(screen.getByText('KSh 75.00')).toBeInTheDocument();
-    expect(screen.getByText('2027-01-01T00:00:00Z')).toBeInTheDocument();
+    expect(screen.getAllByText('2027-01-01T00:00:00Z').length).toBeGreaterThan(0);
     expect(screen.getByRole('table', { name: 'All transfers and ledger entries' })).toBeInTheDocument();
     expect(screen.getByText('DEBIT account #3 KSh 25.00')).toBeInTheDocument();
     expect(screen.getByText('CREDIT account #1 KSh 25.00')).toBeInTheDocument();
 
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Refresh data']);
+    expect(screen.getByRole('button', { name: 'Refresh data' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Local users' })).toBeInTheDocument();
+    expect(screen.getByText('demo')).toBeInTheDocument();
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
     expect(calls.every((call) => !call.path.includes('proof'))).toBe(true);
