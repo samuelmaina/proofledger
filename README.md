@@ -69,19 +69,41 @@ Key practices shown:
 ## Software engineering principles
 
 - Money is an integer number of minor units. No floating point is used for
-  money.
+  money. Proof: `ledger-domain/.../LedgerLaws.java` uses `long` minor units and
+  `frontend/src/money.test.ts` checks 2-decimal formatting.
 - Each account has one currency. Transfers are allowed only between accounts
-  with the same currency.
-- For each currency, total balances equal total opening balances.
+  with the same currency. Proof: `LedgerService` rejects different currencies
+  and `ProofLedgerIntegrationTest` covers cross-currency rejection.
+- For each currency, total balances equal total opening balances. Proof:
+  `LedgerService` reconciliation and `IntegrityResponse` per currency.
 - Transfers and ledger entries are append-only. There are no update or delete
-  paths.
-- Each account balance is derived from its opening balance plus postings.
-- A credit never makes its account balance negative.
-- Every posted transfer has debit total equal to credit total.
-- Totals in different currencies are never added or compared.
+  paths. Proof: `app/src/main/resources/schema.sql` constraints and repository
+  code with insert-only methods.
+- Each account balance is derived from its opening balance plus postings. Proof:
+  `LedgerService` derives balances from `account` and `ledger_entry`.
+- A credit never makes its account balance negative. Proof: `LedgerLaws.credit`
+  and `InsufficientFundsException` path.
+- Every posted transfer has debit total equal to credit total. Proof:
+  `LedgerService` posts one debit and one credit for each transfer.
+- Totals in different currencies are never added or compared. Proof: per-currency
+  totals in `IntegrityResponse` and `App.tsx` rendering.
 - Core balance arithmetic lives in `LedgerLaws` with no framework or currency
-  logic. OpenJML checks its JML contracts.
+  logic. OpenJML checks its JML contracts. Proof: `scripts/verify-openjml.sh`.
 - Production rules live in code, not only in documents. Each rule has tests.
+  Proof: `app/src/test`, `frontend/src/*.test.tsx`, and `tests/acceptance.py`.
+
+### SOLID and TDD evidence
+
+- Single responsibility: `LedgerLaws` only does balance arithmetic;
+  `LedgerService` only orchestrates transfers; repositories only run SQL.
+- Open/closed: enabled currencies come from `application.properties`
+  (`proofledger.enabled-currencies`) without code changes.
+- Dependency inversion: Spring injects services and controllers; the React API
+  client centralizes HTTP calls in `frontend/src/api.ts`.
+- Test-driven development: tests exist beside the code they check, including
+  `LedgerLaws` OpenJML checks, `CurrencyCatalogTest`, `ProofLedgerIntegrationTest`,
+  `AuthIntegrationTest`, `TransferConcurrencyAndRollbackTest`, `money.test.ts`,
+  `App.test.tsx`, `Theme.test.tsx`, and `tests/acceptance.py`.
 
 ## Technology
 
