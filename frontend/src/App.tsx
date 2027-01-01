@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Account, type Integrity, type Transfer, type TransferSummary } from './api';
+import AdminPanel from './AdminPanel';
 import { formatMinor, parseMajorToMinor } from './money';
 import { destinationOptions, IdempotencyKeyStore } from './transfer';
 
 export default function App() {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  return path === '/admin' ? <AdminPanel /> : <LedgerApp />;
+}
+
+function LedgerApp() {
   const [currencies, setCurrencies] = useState<string[]>([]);
   const [defaultCurrency, setDefaultCurrency] = useState('KES');
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -143,7 +149,10 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <h1>ProofLedger</h1>
-        <p className="badge-test-money">Test money only</p>
+        <div className="topbar-actions">
+          <p className="badge-test-money">Test money only</p>
+          <a href="/admin">Admin panel</a>
+        </div>
       </header>
 
       <p className="claim">
