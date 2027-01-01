@@ -2,6 +2,7 @@ package dev.proofledger.app;
 
 import com.jayway.jsonpath.JsonPath;
 import dev.proofledger.app.repository.TransferRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,13 @@ class TransferConcurrencyAndRollbackTest {
 
     private ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {
         return mockMvc.perform(builder.header("Authorization", "Bearer " + authToken));
+    }
+
+    @AfterEach
+    void cleanUpSharedDatabase() {
+        jdbc.sql("delete from ledger_entries").update();
+        jdbc.sql("delete from transfers").update();
+        jdbc.sql("delete from accounts").update();
     }
 
     @Autowired
