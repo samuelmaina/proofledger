@@ -56,6 +56,11 @@ dependencies.
       APPROVE WITH COMMENTS (`docs/reviews/admin-panel-review.md`).
       Verified on the integrated tree: 11 domain + 29 app tests, 15 frontend
       tests, and acceptance 14 + 1 + invalid config PASS.
+- [x] v0.2.0 authentication and authorization: local users, BCrypt passwords,
+      standard HS256 JWT, hashed jti sessions, bearer auth, ADMIN role checks,
+      themed responsive UI, and version display. Verified on the integrated tree:
+      11 domain + 43 app tests, 25 frontend tests, and acceptance T-FR17/T-FR18.
+      Code Reviewer: APPROVE WITH COMMENTS (`docs/reviews/auth-ui-review.md`).
 
 ## Final integration note
 
@@ -72,16 +77,14 @@ in `.tools/openjml`). Results are recorded in `docs/test-plan.md`,
 `docs/proofs.md`, and `docs/reviews/integration-review.md`.
 
 What was not checked: real browser rendering and accessibility by a human,
-performance under NFR-09 limits, and production controls (authentication,
-HTTPS, restricted DB roles, backups). Those gaps are listed in
+performance under NFR-09 limits, and production controls (TLS, CSRF, rate
+limits, restricted DB roles, backups). Those gaps are listed in
 `docs/risk-review.md` and `SECURITY.md`.
 
 Release workflow: local changes are collected on a versioned release branch
-(`release/v0.1.0`) from role branches after QA and Code Reviewer approval, then
-merged to `main` by pull request and tagged `v0.1.0`. `main` holds released work
+(`release/v0.2.0`) from role branches after QA and Code Reviewer approval, then
+merged to `main` by pull request and tagged `v0.2.0`. `main` holds released work
 only. See `docs/workflow.md`.
 
-Open items: `agents/qa-engineer.md` item 8 still mentions a stored per-transfer
-proof certificate, which is obsolete under the current brief; the file owner
-should update it. The admin panel has no login in this local version; OPS-08
-requires authentication before any shared-host or public use.
+Open items: real browser visual review; rate limiting and CSRF protection;
+account lockout and audit logging; and production database hardening.
