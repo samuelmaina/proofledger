@@ -28,11 +28,16 @@ customer data.
 - API errors use `ProblemDetail` without stack traces or SQL details.
 - The React client renders server text as text nodes and does not use raw HTML
   insertion or proof endpoints.
+- The read-only admin panel at `/admin` uses existing GET endpoints only. It has
+  no forms, mutation controls, or proof calls, and shows the test-money and local
+  read-only notices.
 - No secrets are stored in the repository; no CI secrets are used.
 
 ## What is not provided
 
-- No user accounts, login, roles, or authorization.
+- No user accounts, login, roles, or authorization, including no login
+  protection on the `/admin` admin panel. Anyone who can reach localhost can view
+  test-money ledger data there.
 - No transport security (plain HTTP on localhost).
 - No rate limits, request quotas, or request size limits.
 - No database-level permissions restricting the app user to INSERT/SELECT on
@@ -45,7 +50,8 @@ customer data.
 
 ## Required before real-money or public deployment
 
-1. Authentication, authorization, CSRF protection, HTTPS, and secure headers.
+1. Authentication, authorization (including protecting `/admin`), CSRF
+   protection, HTTPS, and secure headers.
 2. A production database, restricted roles (only INSERT/SELECT on `transfers`
    and `ledger_entries`), backups, and tested restore.
 3. Rate limiting, request size limits, and monitoring/alerting.

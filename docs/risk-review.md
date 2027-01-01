@@ -59,6 +59,7 @@ Legend for status:
 | OPS-05 | Secrets in source or configuration. | High if present | Fixed in this version | No secrets, API keys, or credentials are stored; the H2 demo user is local and passwordless. CI has no secrets. |
 | OPS-06 | Unsafe CI or build supply chain. | Medium | Fixed in this version for pinning; accepted for local demo for dependency review | `npm ci` uses the committed lockfile; GitHub Actions use major-version refs; no secrets. Production should pin actions by SHA and run dependency and container scanning. |
 | OPS-07 | Database tampering by a local operator goes unnoticed until integrity check. | Medium | Accepted for the local demo | Integrity check reports problems after the fact; production needs append-only storage or WORM audit, restricted roles, and monitoring. |
+| OPS-08 | The read-only admin panel at `/admin` has no login and exposes all test-money accounts and transfers to anyone who can reach localhost. | High for any shared host | Accepted for the local demo; required before real-money or public deployment | The panel is read-only, uses existing GET endpoints only, has no forms, mutation controls, or proof calls, and tests assert GET-only requests with no proof calls. App binds to `127.0.0.1` and the panel shows the "Test money only" and local read-only notices. Production needs authentication, role authorization, and protection of `/admin`. |
 
 ## Claim accuracy
 
@@ -70,7 +71,7 @@ Legend for status:
 
 ## Open items before any real-money or public use
 
-1. Add authentication, authorization, HTTPS, CSRF protection, rate limits, and request size limits.
+1. Add authentication, authorization (including protection of `/admin`), HTTPS, CSRF protection, rate limits, and request size limits.
 2. Use a production database with a restricted role that has only INSERT and SELECT on `transfers` and `ledger_entries`, plus backups and restore drills.
 3. Replace `long` integrity totals with exact `BigInteger` sums and add idempotency-key retention.
 4. Pin CI actions by commit SHA and add dependency/vulnerability scanning.
