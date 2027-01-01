@@ -52,14 +52,14 @@ Legend for status:
 
 | ID | Risk | Severity | Status | Mitigation and evidence |
 |---|---|---|---|---|
-| OPS-01 | No authentication or authorization; anyone on localhost can create accounts and transfers. | High for any shared host | Accepted for the local demo; required before real-money or public deployment | App binds to `127.0.0.1` and uses test money only. Production needs identity, authorization, CSRF protection, and audit of actors. |
+| OPS-01 | Local bearer-token authentication and role checks are implemented, but demo credentials and the JWT secret are defaults and there is no CSRF, rate limiting, or actor audit. | High for any shared host | Partially fixed in this version; production hardening still required | `users` and `auth_sessions` (hashed `jti`) tables; Spring Security BCrypt passwords; standard HS256 JWT (Nimbus JOSE+JWT) with 8-hour expiry and logout revocation; bearer auth on every `/api` route except login; ADMIN role checks on `/api/admin/**`; security headers. Bootstrap accounts and JWT secret come from env/config but default values are public. Production still needs TLS, CSRF protection, rate limits, request size limits, account lockout, and actor audit. |
 | OPS-02 | No transport security (plain HTTP). | High for public use | Accepted for the local demo; required before public deployment | Local-only demo. Production needs HTTPS and secure headers. |
 | OPS-03 | No rate limits or request size limits; a local client could flood the API. | Medium | Accepted for the local demo; required before public deployment | Tomcat/Spring defaults apply; production needs rate limiting, quotas, and request size limits. |
 | OPS-04 | No backups, restore procedure, or restricted database permissions. | High for real data | Accepted for the local demo; required before real-money deployment | Local H2 file under `data/`, reset by deleting files. Production needs a managed database, restricted roles (INSERT/SELECT on ledger tables), backups, and restore tests. |
-| OPS-05 | Secrets in source or configuration. | High if present | Fixed in this version | No secrets, API keys, or credentials are stored; the H2 demo user is local and passwordless. CI has no secrets. |
+| OPS-05 | Demo credentials and the JWT signing secret are default values in configuration. | Medium for shared hosts | Accepted for the local demo; required before shared use | Defaults are `proofledger-admin`, `proofledger-demo`, and a 32-byte local JWT secret. They must be replaced through `PROOFLEDGER_ADMIN_PASSWORD`, `PROOFLEDGER_DEMO_PASSWORD`, and `PROOFLEDGER_JWT_SECRET`. No other secrets are stored; CI has no secrets. |
 | OPS-06 | Unsafe CI or build supply chain. | Medium | Fixed in this version for pinning; accepted for local demo for dependency review | `npm ci` uses the committed lockfile; GitHub Actions use major-version refs; no secrets. Production should pin actions by SHA and run dependency and container scanning. |
 | OPS-07 | Database tampering by a local operator goes unnoticed until integrity check. | Medium | Accepted for the local demo | Integrity check reports problems after the fact; production needs append-only storage or WORM audit, restricted roles, and monitoring. |
-| OPS-08 | The read-only admin panel at `/admin` has no login and exposes all test-money accounts and transfers to anyone who can reach localhost. | High for any shared host | Accepted for the local demo; required before real-money or public deployment | The panel is read-only, uses existing GET endpoints only, has no forms, mutation controls, or proof calls, and tests assert GET-only requests with no proof calls. App binds to `127.0.0.1` and the panel shows the "Test money only" and local read-only notices. Production needs authentication, role authorization, and protection of `/admin`. |
+| OPS-08 | The read-only admin panel at `/admin` now requires an ADMIN JWT, but its data is still exposed to any valid admin and it has no additional audit. | Medium for shared hosts | Partially fixed in this version | `/admin` is gated client-side and `/api/admin/users` requires ADMIN. Ledger and user data remain read-only. Production still needs TLS, rate limits, audit logging, and protection of all admin routes. |
 
 ## Claim accuracy
 
@@ -71,7 +71,7 @@ Legend for status:
 
 ## Open items before any real-money or public use
 
-1. Add authentication, authorization (including protection of `/admin`), HTTPS, CSRF protection, rate limits, and request size limits.
+1. Keep the new JWT and role checks. Add HTTPS, CSRF protection, rate limits, request size limits, account lockout, and audit logging before any shared or public use.
 2. Use a production database with a restricted role that has only INSERT and SELECT on `transfers` and `ledger_entries`, plus backups and restore drills.
 3. Replace `long` integrity totals with exact `BigInteger` sums and add idempotency-key retention.
 4. Pin CI actions by commit SHA and add dependency/vulnerability scanning.
