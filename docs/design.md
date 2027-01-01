@@ -231,7 +231,27 @@ stack traces or secrets. DTO validation happens in `app`; domain rules in
 - React renders server text as text nodes; no raw HTML insertion. Accessible labels,
   visible focus, high contrast, and layout from 360 px upward.
 
-## 10. Failure modes and limits
+## 10. Read-only admin panel
+
+The web client serves a read-only operator view at `/admin`. It uses the existing
+read endpoints only: `GET /api/currencies`, `GET /api/accounts`,
+`GET /api/transfers`, `GET /api/transfers/{id}`, and `GET /api/integrity`. No API
+contract change is needed.
+
+- Spring Boot forwards `GET /admin` and `GET /admin/` to `/index.html` so a
+  direct link works in the packaged jar. The React entry point selects the admin
+  view for that path and the ledger view for `/`.
+- The admin view shows integrity status and problems, per-currency totals (never
+  combined), the default and enabled currencies with `decimals: 2`, full account
+  records, and full transfer entries (DEBIT and CREDIT postings).
+- It is read-only: no forms, no create/update/delete controls, no proof endpoint
+  calls, and no new write API. The append-only ledger rules stay unchanged.
+- It has no login in the first version. It is a local operator view bound to
+  `127.0.0.1`, shows the "Test money only" label, and states that it is read-only.
+  Authentication and authorization are required before any shared-host or public
+  deployment.
+
+## 11. Failure modes and limits
 
 | Failure | Mitigation |
 |---|---|
@@ -247,6 +267,8 @@ stack traces or secrets. DTO validation happens in `app`; domain rules in
 | Large sums overflow | Account and amount bounds keep values small; totals use safe/BigInteger sums; tests cover boundaries. |
 | Tampered database rows | Integrity recomputes balances/totals and checks journal rules, reporting problems. |
 | OpenJML or H2 mismatch with production DB | Local demo only; production DB permissions, backups, and more tests are out of scope. |
+| Admin direct link fails in packaged app | Explicit `/admin` forward to `/index.html`; backend test and black-box acceptance check. |
+| Admin panel exposes ledger data to an unauthorized local user | Read-only view with no mutation controls; localhost bind and test-money label; authentication required before any shared deployment. |
 
 Not proved by OpenJML: SQL schema and constraints, transaction isolation, lock
 behavior, idempotency under concurrency, HTTP and JSON validation, currency
