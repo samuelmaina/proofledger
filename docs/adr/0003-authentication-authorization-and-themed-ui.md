@@ -13,12 +13,16 @@ demo with no external identity provider.
 ## Decision
 
 1. Add local users in a `users` table with `ADMIN` and `USER` roles. Passwords
-   use salted PBKDF2-HMAC-SHA256 (210,000 iterations, 256-bit output) with a
-   random 16-byte salt. Store only the hash in `pbkdf2$iterations$salt$hash`
-   format.
-2. Add opaque 256-bit random bearer tokens. Store only the SHA-256 hash in
-   `auth_sessions` with `user_id`, `created_at`, and `expires_at` (8 hours).
-   Logout deletes the session. Expired sessions are rejected and can be pruned.
+   are hashed and checked with Spring Security's standard `BCryptPasswordEncoder`
+   (strength 10, salted BCrypt format `$2a$...`). No custom password hasher is
+   used.
+2. Issue standard HS256 JSON Web Tokens with Nimbus JOSE+JWT (`iss`
+   `proofledger`, `sub` username, `uid`, `role`, `jti`, `iat`, `exp`), signed with
+   a configured server secret of at least 32 bytes. Store only the SHA-256 hash
+   of the `jti` in `auth_sessions` with `user_id`, `created_at`, and `expires_at`
+   (8 hours). The filter verifies the signature and claims, then checks the
+   session row by `jti`. Logout deletes the row, so the JWT is revoked before
+   expiry. Expired sessions are rejected and pruned on login.
 3. Add public `POST /api/auth/login`, authenticated `GET /api/auth/me` and
    `POST /api/auth/logout`, and `ADMIN`-only `GET/POST /api/admin/users`.
    All other `/api` routes require `Authorization: Bearer <token>` and return
@@ -50,8 +54,9 @@ demo with no external identity provider.
   filter, JDBC stores, and PBKDF2 from the JDK keep the dependency surface small
   and avoid a second security configuration model. Spring Security can replace
   this later without changing the HTTP contract.
-- **JWT access tokens:** rejected. Opaque server-side sessions support logout,
-  expiry, and revocation with simple database rows and no signing key management.
+- **Opaque random tokens:** considered first, then replaced at the owner's
+  request. Standard HS256 JWT with a hashed `jti` session row gives a standard
+  token format and still supports logout revocation and expiry.
 - **HTTP Basic on every request:** rejected. The password would be sent on each
   call, and logout/expiry would be unclear.
 - **Per-user ledger ownership:** rejected for this version. The ledger stays one
@@ -65,13 +70,15 @@ demo with no external identity provider.
 
 Positive:
 - Unauthenticated callers get no ledger data. A `USER` cannot use admin routes.
-- Passwords and session tokens are hashed at rest.
+- Passwords are BCrypt hashes and JWT `jti` values are hashed at rest.
 - One visual system with themes, motion, and responsive layout.
 - The append-only ledger, money rules, and JML proof contracts are unchanged.
 
 Negative and risks:
-- Local-demo bootstrap passwords are public defaults. Any shared or public
-  deployment must set environment secrets, use TLS, and add login rate limits.
+- Local-demo bootstrap passwords and the JWT secret are public defaults. Any
+  shared or public deployment must set environment secrets, use TLS, and add
+  login rate limits. The JWT secret is at least 32 bytes; a short secret fails
+  startup.
 - Tokens in browser storage are readable by script on the page. The self-only
   Content-Security-Policy and React text rendering reduce risk; a production
   build should consider secure cookies.
