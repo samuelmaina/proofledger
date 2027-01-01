@@ -26,6 +26,16 @@ describe('IdempotencyKeyStore', () => {
     expect(store.keyFor({ ...request, amountMinor: 2000 })).toBe('key-2');
   });
 
+  it('does not reuse a key after a successful attempt', () => {
+    let n = 0;
+    const store = new IdempotencyKeyStore(() => `key-${++n}`);
+    const request = { sourceAccountId: 1, destinationAccountId: 2, amountMinor: 1000 };
+    expect(store.keyFor(request)).toBe('key-1');
+    store.complete();
+    expect(store.keyFor(request)).toBe('key-2');
+    expect(store.keyFor(request)).toBe('key-2');
+  });
+
   it('returns a fresh key after the request changed once', () => {
     let n = 0;
     const store = new IdempotencyKeyStore(() => `key-${++n}`);
