@@ -2,6 +2,7 @@ package dev.proofledger.app;
 
 import com.jayway.jsonpath.JsonPath;
 import dev.proofledger.app.repository.TransferRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -12,6 +13,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +45,22 @@ class TransferConcurrencyAndRollbackTest {
     @Autowired
     private MockMvc mockMvc;
 
+    private String authToken;
+
+    @BeforeEach
+    void loginForTests() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"proofledger-admin\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        authToken = JsonPath.read(result.getResponse().getContentAsString(), "$.token");
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {
+        return mockMvc.perform(builder.header("Authorization", "Bearer " + authToken));
+    }
+
     @Autowired
     private JdbcClient jdbc;
 
@@ -63,7 +82,7 @@ class TransferConcurrencyAndRollbackTest {
             for (int i = 0; i < threads; i++) {
                 Callable<MvcResult> task = () -> {
                     start.await();
-                    return mockMvc.perform(post("/api/transfers")
+                    return perform(post("/api/transfers")
                                     .header("Idempotency-Key", key)
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content(body))
@@ -96,7 +115,7 @@ class TransferConcurrencyAndRollbackTest {
         assertEquals(1, count("select count(*) from transfers where idempotency_key = ?", key));
         assertEquals(9000, balanceOf(source));
         assertEquals(1000, balanceOf(destination));
-        mockMvc.perform(get("/api/integrity"))
+        perform(get("/api/integrity"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ok").value(true));
     }
@@ -111,7 +130,7 @@ class TransferConcurrencyAndRollbackTest {
         doThrow(new RuntimeException("simulated write failure")).when(transferRepository)
                 .insert(anyString(), anyLong(), anyLong(), anyString(), anyLong(), any(), any());
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -124,7 +143,7 @@ class TransferConcurrencyAndRollbackTest {
         assertEquals(0, balanceOf(destination));
 
         // A retry with the same key after the failed attempt posts once.
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -134,7 +153,7 @@ class TransferConcurrencyAndRollbackTest {
     }
 
     private long createAccount(String name, String currency, long opening) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/accounts")
+        MvcResult result = perform(post("/api/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"" + name + "\",\"currency\":\"" + currency
                                 + "\",\"openingBalanceMinor\":" + opening + "}"))
@@ -144,7 +163,7 @@ class TransferConcurrencyAndRollbackTest {
     }
 
     private long balanceOf(long accountId) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/accounts")).andExpect(status().isOk()).andReturn();
+        MvcResult result = perform(get("/api/accounts")).andExpect(status().isOk()).andReturn();
         List<Number> balances = JsonPath.read(result.getResponse().getContentAsString(),
                 "$[?(@.id == " + accountId + ")].balanceMinor");
         return balances.get(0).longValue();
