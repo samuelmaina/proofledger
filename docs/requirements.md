@@ -315,7 +315,7 @@ Acceptance criteria:
 
 ### FR-17 Local authentication
 The system checks a username and password for a local test user and starts a
-short-lived bearer session token.
+short-lived bearer JWT session token.
 
 Acceptance criteria:
 - Given a valid bootstrap `ADMIN` username and password, when
@@ -333,9 +333,12 @@ Acceptance criteria:
   returned and the token cannot be used again (`401` on later calls).
 - Given an expired, unknown, or malformed token, then `401` returns a ProblemDetail
   and `WWW-Authenticate: Bearer`.
-- Passwords are stored only as salted PBKDF2 hashes. Session tokens are random
-  and stored only as SHA-256 hashes. Bootstrap users come from configuration and
-  environment variables, never hard-coded secrets.
+- Passwords are stored only as salted BCrypt hashes using Spring Security's
+  password hasher and verifier. Tokens are standard HS256 JWTs signed with a
+  server secret (Nimbus JOSE+JWT), with `sub`, `uid`, `role`, `jti`, `iss`, `iat`,
+  and `exp` claims. The `jti` is stored only as a SHA-256 hash so logout can
+  revoke it. Bootstrap users and the JWT secret come from configuration and
+  environment variables, never hard-coded production secrets.
 
 ### FR-18 Authorization by role
 All ledger API endpoints require authentication. The `ADMIN` role has extra user
@@ -383,7 +386,7 @@ Acceptance criteria:
 | NFR-03 | Money precision: integer minor units only, exact 2 decimal places per currency, no floating point in Java or TypeScript money handling. |
 | NFR-04 | Boundaries: LedgerLaws is plain Java with JML and has no Spring, JDBC, JSON, web, or currency logic; ledger domain has no Spring, JDBC, JSON, or HTTP; frontend talks only to HTTP. |
 | NFR-05 | Build: Java 21, Maven multi-module build, Spring Boot 3.5 on a REST API, React + TypeScript + Vite + Tailwind CSS built with Node 22, H2 for tests and PostgreSQL for local run. App version `0.2.0`. |
-| NFR-06 | Security: test money only, no external calls or CDNs at run time, bind to localhost by default, validate input, no stack traces in API errors, safe React text rendering, hashed passwords and session tokens, bearer auth on all `/api` routes except login, role checks for admin routes, security response headers. Bootstrap credentials must be changed or supplied by environment before shared use. |
+| NFR-06 | Security: test money only, no external calls or CDNs at run time, bind to localhost by default, validate input, no stack traces in API errors, safe React text rendering, BCrypt password hashes, standard HS256 JWT bearer tokens with hashed `jti` revocation rows, bearer auth on all `/api` routes except login, role checks for admin routes, security response headers. Bootstrap credentials and JWT secret must be changed or supplied by environment before shared use. |
 | NFR-07 | Usability and accessibility: clear labels, keyboard-friendly controls, visible focus, high contrast in light and dark themes, layout works from 360 px upward, test-money label shown, reduced-motion support. |
 | NFR-08 | Operability: repeatable local run and test commands documented in the runbook, simple reset of demo data, OpenJML check script for LedgerLaws with recorded results. |
 | NFR-09 | Performance: local demo responds within 1 second for normal operations on a small ledger (up to 1,000 accounts and 10,000 transfers). |
