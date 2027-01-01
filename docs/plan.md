@@ -35,10 +35,40 @@ dependencies.
 ## Status
 
 - [x] Scope brief and API contract written by the lead.
-- [ ] Requirements merged.
-- [ ] Design merged.
-- [ ] JML contracts and OpenJML checks merged.
-- [ ] Backend merged with append-only ledger and idempotency.
-- [ ] Frontend merged.
-- [ ] Platform and OpenJML checks merged.
-- [ ] Acceptance tests and code review complete.
+- [x] Requirements merged (`docs/requirements.md`).
+- [x] Design merged (`docs/design.md`, `docs/adr/0001-modular-monolith.md`).
+- [x] JML contracts and OpenJML checks merged. OpenJML 21.0.30 found 3 failures in
+      the first `conservation` contract, the precondition was fixed, and the rerun
+      exits 0 (recorded in `docs/proofs.md`).
+- [x] Backend merged with append-only ledger, derived balances, constraints, and
+      idempotency.
+- [x] Frontend merged (React + TypeScript + Vite, Vitest).
+- [x] Platform and OpenJML checks merged (Maven builds and copies `frontend/dist`,
+      CI workflow, runbook, `.tools/openjml` used locally).
+- [x] Security review merged (`docs/risk-review.md`, `SECURITY.md`).
+- [x] Acceptance tests and code review complete. QA: 13 + 1 acceptance checks
+      pass and invalid-config startup fails as required. Code Reviewer:
+      APPROVE WITH COMMENTS after the F-1 client idempotency-key bug was fixed
+      and covered by regression tests.
+
+## Final integration note
+
+What works: local test-money ledger with `KES` default and `USD` enabled, extra
+2-decimal ISO 4217 currencies through configuration, same-currency transfers,
+strict `Idempotency-Key` replay/conflict handling, append-only entries, derived
+balances, per-currency integrity, a React client served by Spring Boot, and
+OpenJML code-correctness checks on `LedgerLaws`.
+
+What was checked: `mvn -B verify`, `npm test`, `npm run build`,
+`tests/run-acceptance.sh`, and `scripts/verify-openjml.sh` (OpenJML 21.0.30
+in `.tools/openjml`). Results are recorded in `docs/test-plan.md`,
+`docs/proofs.md`, and `docs/reviews/integration-review.md`.
+
+What was not checked: real browser rendering and accessibility by a human,
+performance under NFR-09 limits, and production controls (authentication,
+HTTPS, restricted DB roles, backups). Those gaps are listed in
+`docs/risk-review.md` and `SECURITY.md`.
+
+Open items: `agents/qa-engineer.md` item 8 still mentions a stored per-transfer
+proof certificate, which is obsolete under the current brief; the file owner
+should update it. No branches pushed or merged to `origin/main` by this session.

@@ -2,7 +2,7 @@
 
 ### A fintech ledger that proves its own math.
 
-[![Status](https://img.shields.io/badge/status-early%20build-f59e0b)](docs/plan.md)
+[![Status](https://img.shields.io/badge/status-first%20version%20(local%20demo)-16a34a)](docs/plan.md)
 
 ProofLedger is a small multi-currency fintech ledger. Its first goal is
 correctness: safe retries, idempotent transfers, and an append-only ledger. Core
@@ -10,8 +10,18 @@ balance rules carry Java Modeling Language (JML) contracts. OpenJML checks those
 contracts to prove code correctness. Proofs apply to the code, not to each
 transaction.
 
-**Status: early build.** Brief, API contract, requirements, team roles, and
-test-first rules are in place; code is being built.
+**Status: first version (local test-money demo).** Requirements, design, backend,
+React client, platform build, security review, QA acceptance tests, and code
+review are complete on `main`. Checks run and recorded:
+
+- `mvn -B verify` builds the ledger domain, frontend, and app; all Java tests pass.
+- `npm test` in `frontend/` passes 11 Vitest tests; `npm run build` succeeds.
+- `tests/run-acceptance.sh` passes 13 default-config checks, 1 extra-currency
+  check, and the invalid-currency startup check.
+- `scripts/verify-openjml.sh` with OpenJML 21.0.30 exits 0 on `LedgerLaws`.
+- Code review verdict: APPROVE WITH COMMENTS (one blocking client idempotency
+  bug was found and fixed). See `docs/test-plan.md`, `docs/proofs.md`, and
+  `docs/reviews/integration-review.md`.
 
 ## The idea
 
