@@ -1,35 +1,40 @@
 # Runbook (first version)
 
-Owner: Platform Engineer. Status: early build.
+Owner: Platform Engineer.
 
 ## Prerequisites
 
 - JDK 21
 - Maven 3.9 or newer
-- Node 22 and npm
-- OpenJML 21.0.30 only for the code-correctness check
+- Node 22 and npm (build prerequisite only; the app does not need Node at run time)
+- OpenJML 21.0.30 only for the code-correctness check (for example in `.tools/openjml`
+  or via `OPENJML_HOME`)
 
 ## Build
 
 ```bash
-# Optional frontend build
-cd frontend
-npm ci
-npm run build
-cd ..
-
-# Backend and ledger domain
 mvn -B verify
 ```
 
-Maven builds `ledger-domain` first, then `app`. The app packages the React build
-from `frontend/dist` as static resources when that directory exists. It does not
-need Node at run time.
+This is the repeatable build. It compiles and tests `ledger-domain`, then during the
+root `prepare-package` phase it runs `scripts/build-frontend.sh` (which runs
+`npm ci` and `npm run build` in `frontend/`), copies only `frontend/dist` into
+`app/target/classes/static`, and packages `app` with the static client. The build
+fails with a clear message when Node 22 or npm is missing.
+
+To run only the frontend build or the Java tests:
+
+```bash
+scripts/build-frontend.sh   # npm ci + vite build, writes frontend/dist
+mvn -B -pl ledger-domain test
+mvn -B -pl app test
+```
 
 ## Tests
 
 ```bash
-mvn -B test
+mvn -B test        # Java tests
+cd frontend && npm test
 ```
 
 ## Frontend development server
@@ -40,17 +45,18 @@ npm ci
 npm run dev
 ```
 
-The dev server talks to the Spring Boot API on localhost. There is no server-side
-rendering and no CDN.
+The Vite dev server on port 5173 proxies `/api` to the Spring Boot API on
+`http://127.0.0.1:8080`. There is no server-side rendering and no CDN.
 
 ## Run the app
 
 ```bash
-mvn -B -pl app -am spring-boot:run
+mvn -B verify
+java -jar app/target/app-0.1.0-SNAPSHOT.jar
 ```
 
-Default config binds to localhost. Local H2 data lives under `data/` and is
-ignored by Git.
+Open `http://127.0.0.1:8080/`. The app binds to localhost by default. Local H2 file
+data lives under `data/` and is ignored by Git.
 
 ## Verify OpenJML code-correctness proofs
 
@@ -59,10 +65,31 @@ scripts/verify-openjml.sh
 scripts/verify-openjml.sh --strict
 ```
 
-The script checks `LedgerLaws.java` only. It fails in strict mode when a proof
-obligation fails or OpenJML is missing. OpenJML checks code correctness only; it
-does not prove SQL, HTTP, concurrency, idempotency, currency configuration, or
-the React client.
+The script checks `LedgerLaws.java` only. It uses `$OPENJML_HOME` when set, else
+`.tools/openjml/openjml`. It fails in strict mode when a proof obligation fails or
+when OpenJML is missing. OpenJML checks code correctness only; it does not prove SQL,
+HTTP, concurrency, idempotency, currency configuration, or the React client.
+
+To install OpenJML 21.0.30 locally, download the release zip for your platform from
+the OpenJML GitHub releases page, unpack it into `.tools/openjml` so that
+`.tools/openjml/openjml` exists, and run `./mac-setup` once on macOS.
+
+## Run the agents
+
+Each role works in its own worktree and branch from `main`:
+
+```bash
+scripts/agent-worktree.sh start proof-engineer openjml-fix
+python3 scripts/run-agent-pty.py proof-engineer .worktrees/proof-engineer-openjml-fix "$(cat prompt.txt)" 1500
+scripts/agent-worktree.sh clean proof-engineer openjml-fix
+```
+
+- The agent prompt must tell the agent to write `.agent-done` in its worktree.
+- `scripts/run-agent-pty.py` waits for `.agent-done`, ends the session, and writes
+  plain-text and raw logs under `.agent-runs/<name>.log` and `.agent-runs/<name>.raw.log`.
+- `.agent-runs/`, `.worktrees/`, `.tools/`, and `.agent-done` are ignored by Git.
+- The Freebuff CLI allows one active session at a time on the free plan; run one agent
+  at a time, or use the same session role by role.
 
 ## Reset the demo database
 
@@ -73,7 +100,7 @@ Stop the app, then delete the H2 files under `data/` and start again.
 - Test money only. No real-money, bank, or payment use.
 - All enabled currencies use exactly 2 decimal places.
 - No foreign exchange or cross-currency transfers.
-- JML/OpenJML proves the contracts written on `LedgerLaws`, not the whole
-  system.
-- Append-only ledger entries are enforced by code paths, tests, and integrity
-  checks. The local H2 demo does not add separate database permissions.
+- JML/OpenJML proves the contracts written on `LedgerLaws`, not the whole system.
+- Append-only ledger entries are enforced by code paths, tests, and integrity checks.
+  The local H2 demo does not add separate database permissions.
+- The browser was not tested in a real browser here; client tests run in jsdom.
