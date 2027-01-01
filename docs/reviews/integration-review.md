@@ -56,7 +56,7 @@ a new key.
    per-currency totals (and could wrap with millions of capped accounts). Already
    listed in `docs/risk-review.md` (MON-04); use `BigInteger` or `Math.addExact`
    before production.
-2. `GET /api/transfers` orders by `id desc`. That matches newest-first for
+2. `GET /api/v1/transfers` orders by `id desc`. That matches newest-first for
    monotonic identity ids, but ordering by `created_at desc, id desc` would be
    clearer if ids are ever imported or backfilled.
 3. `frontend/src/App.test.tsx` does not yet cover the transfer submit flow

@@ -13,7 +13,7 @@ transaction.
 **Status: v0.2.0 (local test-money demo).** Requirements, design, backend, React
 client, platform build, security review, QA acceptance tests, and code review are
 complete on `release/v0.2.0`. The app now has local JWT authentication and role
-authorization. The admin panel is at `/admin` and requires an ADMIN account. ADMIN users can also create users from the panel. Checks run and recorded:
+authorization. The admin panel is at `/admin` and requires an ADMIN account. ADMIN users can also create local users from the panel. Checks run and recorded:
 
 - `mvn -B verify` builds the ledger domain, frontend, and app; all Java tests pass
   (11 domain tests and 43 app tests).
@@ -91,7 +91,7 @@ weakened to make another pass. Idempotency is a core correctness rule:
   an account balance negative.
 - A transfer stores its transfer row and ledger entries together, or not at all.
 
-The API shapes are in [docs/contracts/api/v1.md](docs/contracts/api/v1.md).
+The API shapes are in [docs/contracts/api.md](docs/contracts/api.md).
 
 ## How the team works
 

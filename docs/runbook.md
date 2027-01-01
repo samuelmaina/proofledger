@@ -81,7 +81,7 @@ secret is `proofledger-local-demo-jwt-secret-change-me-now` by default; set
 
 Open `http://127.0.0.1:8080/` for the ledger client, or
 `http://127.0.0.1:8080/admin` for the admin panel. API calls require
-`Authorization: Bearer <jwt>` except `POST /api/v1/v1/auth/login`.
+`Authorization: Bearer <jwt>` except `POST /api/v1/auth/login`.
 
 Check that the packaged app serves the admin route:
 

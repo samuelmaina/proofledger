@@ -50,3 +50,8 @@ If a test needs a build fix, propose it to the Delivery Lead or Platform Enginee
 ## v0.2.1 notes (append-only)
 
 - QA evidence must include a screenshot of the input and the input gotten for the requirement.
+
+
+## v0.2.2 notes (append-only)
+
+- Correction: the v0.2.0 note about `GET /api/version` and `X-App-Version` is historical. Version is in the URL path as `/api/v1`; no version endpoint or header exists.

@@ -41,3 +41,8 @@ Do not promise real-money safety, legal compliance, or production readiness.
 - API routes now use the `/api/v1/...` URL prefix. The temporary `/api/version` endpoint and `X-App-Version` header were removed.
 - The admin panel can create users through `POST /api/v1/admin/users`.
 - Frontend and acceptance tests use `/api/v1/...`.
+
+
+## v0.2.2 notes (append-only)
+
+- Correction: the v0.2.0 note about `GET /api/version` and `X-App-Version` is historical. Version is in the URL path as `/api/v1`; no version endpoint or header exists.

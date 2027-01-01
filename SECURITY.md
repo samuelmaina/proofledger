@@ -33,8 +33,8 @@ customer data.
   controls or proof calls, and shows the test-money and local notices.
 - Local authentication uses BCrypt password hashes, standard HS256 JWT bearer
   tokens with hashed `jti` revocation rows, an 8-hour expiry, and logout. Every
-  `/api/v1` route except `POST /api/v1/v1/auth/login` requires a bearer token;
-  `/api/v1/v1/admin/**` requires the ADMIN role. Security headers are added to API
+  `/api/v1` route except `POST /api/v1/auth/login` requires a bearer token;
+  `/api/v1/admin/**` requires the ADMIN role. Security headers are added to API
   responses.
 - No production secrets are stored in the repository; default demo credentials and
   the JWT secret must be replaced through environment variables. No CI secrets

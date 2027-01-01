@@ -18,7 +18,7 @@ per-transfer proof certificate.
 
 ## Authentication and authorization
 
-`POST /api/v1/v1/auth/login` is the only public `/api/v1` endpoint. Every other `/api/v1`
+`POST /api/v1/auth/login` is the only public `/api/v1` endpoint. Every other `/api/v1`
 endpoint requires `Authorization: Bearer <token>`. Tokens are standard HS256 JSON Web Tokens (JWT) with claims `iss` (`proofledger`),
 `sub` (username), `uid`, `role`, `jti`, `iat`, and `exp`. Missing, malformed,
 expired, revoked, or unknown tokens return `401` ProblemDetail with
@@ -26,10 +26,10 @@ expired, revoked, or unknown tokens return `401` ProblemDetail with
 ProblemDetail.
 
 Roles are `ADMIN` and `USER`. Both roles can use currencies, accounts, transfers,
-and integrity. Only `ADMIN` can call `/api/v1/v1/admin/**`. `/admin` in the client is
+and integrity. Only `ADMIN` can call `/api/v1/admin/**`. `/admin` in the client is
 shown only to `ADMIN`; the server still enforces every API role rule.
 
-`POST /api/v1/v1/auth/login`
+`POST /api/v1/auth/login`
 
 ```json
 { "username": "admin", "password": "proofledger-admin" }
@@ -52,15 +52,15 @@ Returns `200`:
 Wrong username or password returns `401` with detail `invalid username or password`.
 A missing or invalid field returns `400`.
 
-`GET /api/v1/v1/auth/me` returns the same `user` shape for the bearer token.
+`GET /api/v1/auth/me` returns the same `user` shape for the bearer token.
 
-`POST /api/v1/v1/auth/logout` revokes the current bearer token and returns `204`.
+`POST /api/v1/auth/logout` revokes the current bearer token and returns `204`.
 
-`GET /api/v1/v1/admin/users` (ADMIN only) returns users ordered by `id`, each with `id`,
+`GET /api/v1/admin/users` (ADMIN only) returns users ordered by `id`, each with `id`,
 `username`, `role`, `enabled`, and `createdAt`. Password hashes and tokens are
 never returned.
 
-`POST /api/v1/v1/admin/users` (ADMIN only) with body:
+`POST /api/v1/admin/users` (ADMIN only) with body:
 
 ```json
 { "username": "alice", "password": "correct-horse-1", "role": "USER" }
@@ -73,7 +73,7 @@ Invalid input returns `400`.
 
 ## Currencies
 
-`GET /api/v1/v1/currencies` returns the enabled currencies for the UI selectors:
+`GET /api/v1/currencies` returns the enabled currencies for the UI selectors:
 
 ```json
 {
@@ -91,7 +91,7 @@ shape. `decimals` is always `2` in the first version.
 
 ## Accounts
 
-`POST /api/v1/v1/accounts`
+`POST /api/v1/accounts`
 
 ```json
 { "name": "Ada Wallet", "currency": "KES", "openingBalanceMinor": 10000 }
@@ -110,13 +110,13 @@ account:
 }
 ```
 
-`GET /api/v1/v1/accounts` returns an array ordered by `id`. An optional query parameter
+`GET /api/v1/accounts` returns an array ordered by `id`. An optional query parameter
 `currency=USD` returns only accounts in that enabled currency; an unknown or
 disabled value returns `400`.
 
 ## Transfers
 
-`POST /api/v1/v1/transfers` with header `Idempotency-Key` (1 to 80 visible characters)
+`POST /api/v1/transfers` with header `Idempotency-Key` (1 to 80 visible characters)
 and body:
 
 ```json
@@ -148,8 +148,8 @@ An idempotent replay must match the stored source account, destination account,
 and amount. The currency follows from those accounts. A new transfer appends one
 `DEBIT` entry to the destination and one `CREDIT` entry to the source in the
 shared currency. There is no update or delete path for transfers or entries.
-`GET /api/v1/v1/transfers` returns transfers newest first, without `postings` or
-`replayed`, and includes `currency`. `GET /api/v1/v1/transfers/{id}` returns one
+`GET /api/v1/transfers` returns transfers newest first, without `postings` or
+`replayed`, and includes `currency`. `GET /api/v1/transfers/{id}` returns one
 transfer in the same shape as the create response. Unknown id returns `404`.
 
 Error statuses: `400` invalid input, unknown or disabled currency, or
@@ -162,7 +162,7 @@ OpenJML, and transactions are verified from the append-only ledger.
 
 ## Integrity
 
-`GET /api/v1/v1/integrity` reconciles each currency separately and returns:
+`GET /api/v1/integrity` reconciles each currency separately and returns:
 
 ```json
 {
