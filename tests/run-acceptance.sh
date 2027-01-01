@@ -36,6 +36,9 @@ start_app() {
   "$JAVA_BIN" -jar "$JAR" \
     --server.port="$port" \
     --spring.datasource.url="jdbc:h2:mem:qa$port;DB_CLOSE_DELAY=-1;MODE=LEGACY" \
+    --spring.datasource.driver-class-name=org.h2.Driver \
+    --spring.datasource.username=sa \
+    --spring.datasource.password= \
     "$@" >"$log" 2>&1 &
   local pid=$!
   LAST_PID="$pid"
@@ -84,6 +87,9 @@ INVALID_LOG="$TMP_LOGS/app-invalid.log"
 "$JAVA_BIN" -jar "$JAR" \
   --server.port=0 \
   --spring.datasource.url="jdbc:h2:mem:qainvalid;DB_CLOSE_DELAY=-1;MODE=LEGACY" \
+  --spring.datasource.driver-class-name=org.h2.Driver \
+  --spring.datasource.username=sa \
+  --spring.datasource.password= \
   --proofledger.enabled-currencies=KES,JPY >"$INVALID_LOG" 2>&1 &
 INVALID_PID=$!
 PIDS+=("$INVALID_PID")
