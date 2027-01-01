@@ -8,6 +8,21 @@ export interface CurrencyResponse {
   currencies: CurrencyItem[];
 }
 
+export interface AuthUser {
+  id: number;
+  username: string;
+  role: 'ADMIN' | 'USER';
+  enabled: boolean;
+  createdAt: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  tokenType: string;
+  expiresAt: string;
+  user: AuthUser;
+}
+
 export interface Account {
   id: number;
   name: string;
@@ -70,7 +85,39 @@ export interface CreateTransferInput {
   amountMinor: number;
 }
 
-async function parseError(response: Response): Promise<Error> {
+export const TOKEN_KEY = 'proofledger.auth.token';
+
+export function getStoredToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string | null): void {
+  try {
+    if (token === null) {
+      window.localStorage.removeItem(TOKEN_KEY);
+    } else {
+      window.localStorage.setItem(TOKEN_KEY, token);
+    }
+  } catch {
+    // Browser storage can be blocked. The in-memory session still works for this tab.
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+async function parseError(response: Response): Promise<ApiError> {
   let message = `Request failed with status ${response.status}`;
   try {
     const body = (await response.json()) as { detail?: string; title?: string };
@@ -82,23 +129,58 @@ async function parseError(response: Response): Promise<Error> {
   } catch {
     // keep the status message
   }
-  return new Error(message);
+  return new ApiError(message, response.status);
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, sendToken = true): Promise<T> {
   let response: Response;
+  const headers = new Headers(init?.headers);
+  if (init?.body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const token = getStoredToken();
+  if (sendToken && token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
   try {
-    response = await fetch(path, init);
+    response = await fetch(path, { ...init, headers });
   } catch {
-    throw new Error('Network error. Check that the app is running, then retry.');
+    throw new ApiError('Network error. Check that the app is running, then retry.', 0);
   }
   if (!response.ok) {
-    throw await parseError(response);
+    const error = await parseError(response);
+    if (response.status === 401 && sendToken && token) {
+      window.dispatchEvent(new Event('proofledger:unauthorized'));
+    }
+    throw error;
+  }
+  if (response.status === 204) {
+    return undefined as T;
   }
   return (await response.json()) as T;
 }
 
 export const api = {
+  login(username: string, password: string): Promise<LoginResponse> {
+    return request<LoginResponse>(
+      '/api/auth/login',
+      { method: 'POST', body: JSON.stringify({ username, password }) },
+      false,
+    );
+  },
+
+  me(): Promise<AuthUser> {
+    return request<AuthUser>('/api/auth/me');
+  },
+
+  logout(): Promise<void> {
+    return request<void>('/api/auth/logout', { method: 'POST' });
+  },
+
+  getAdminUsers(): Promise<AuthUser[]> {
+    return request<AuthUser[]>('/api/admin/users');
+  },
+
   getCurrencies(): Promise<CurrencyResponse> {
     return request<CurrencyResponse>('/api/currencies');
   },
@@ -110,7 +192,6 @@ export const api = {
   createAccount(input: CreateAccountInput): Promise<Account> {
     return request<Account>('/api/accounts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
   },
@@ -127,7 +208,6 @@ export const api = {
     return request<Transfer>('/api/transfers', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
         'Idempotency-Key': idempotencyKey,
       },
       body: JSON.stringify(input),
