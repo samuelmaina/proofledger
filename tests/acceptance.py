@@ -55,6 +55,8 @@ def key():
 class Suite:
     def __init__(self, base):
         self.base = base
+        self.token = None
+        self.user = None
         self.passed = 0
         self.failed = []
 
@@ -67,16 +69,39 @@ class Suite:
             self.failed.append((test_id, name, str(err)))
             print(f"FAIL {test_id} {name}: {err}")
 
-    def get(self, path, **kw):
+    def get(self, path, auth=True, **kw):
+        headers = dict(kw.pop("headers", None) or {})
+        if auth and self.token:
+            headers.setdefault("Authorization", f"Bearer {self.token}")
+        if headers:
+            kw["headers"] = headers
         return call(self.base, "GET", path, **kw)
 
-    def post(self, path, body=None, **kw):
+    def post(self, path, body=None, auth=True, **kw):
+        headers = dict(kw.pop("headers", None) or {})
+        if auth and self.token:
+            headers.setdefault("Authorization", f"Bearer {self.token}")
+        if headers:
+            kw["headers"] = headers
         return call(self.base, "POST", path, body=body, **kw)
 
     def accounts(self):
         status, body, text = self.get("/api/accounts")
         assert status == 200, f"GET /api/accounts -> {status} {text}"
         return body
+
+    def login(self, username="admin", password="proofledger-admin"):
+        status, body, text = call(self.base, "POST", "/api/auth/login",
+                                 body={"username": username, "password": password})
+        assert status == 200, f"POST /api/auth/login -> {status} {text}"
+        assert isinstance(body, dict) and body.get("token"), text
+        assert body.get("tokenType") == "Bearer", text
+        self.token = body["token"]
+        self.user = body["user"]
+        return body
+
+    def auth_headers(self):
+        return {"Authorization": f"Bearer {self.token}"} if self.token else {}
 
     def account(self, account_id):
         for item in self.accounts():
@@ -386,6 +411,62 @@ def test_fr16_admin_panel_served(s: Suite):
     assert "proofs/verify" not in bundle, "admin client must not call proof endpoints"
 
 
+def test_fr17_authentication(s: Suite):
+    status, body, text = call(s.base, "POST", "/api/auth/login",
+                              body={"username": "admin", "password": "proofledger-admin"})
+    assert status == 200, f"admin login -> {status} {text}"
+    assert isinstance(body, dict)
+    token = body["token"]
+    assert token and body.get("tokenType") == "Bearer", text
+    assert body["user"]["username"] == "admin" and body["user"]["role"] == "ADMIN", text
+    status, me, text = call(s.base, "GET", "/api/auth/me",
+                           headers={"Authorization": f"Bearer {token}"})
+    assert status == 200 and me["username"] == "admin", f"me -> {status} {text}"
+    status, _, text = call(s.base, "POST", "/api/auth/logout",
+                           headers={"Authorization": f"Bearer {token}"})
+    assert status == 204, f"logout -> {status} {text}"
+    status, _, text = call(s.base, "GET", "/api/auth/me",
+                           headers={"Authorization": f"Bearer {token}"})
+    assert status == 401, f"revoked token -> {status} {text}"
+
+    status, body, text = call(s.base, "POST", "/api/auth/login",
+                              body={"username": "admin", "password": "wrong-password"})
+    assert status == 401, f"bad password -> {status} {text}"
+    assert isinstance(body, dict) and body.get("detail") == "invalid username or password", text
+
+    status, body, text = call(s.base, "POST", "/api/auth/login",
+                              body={"username": "missing-user", "password": "wrong-password"})
+    assert status == 401, f"unknown user -> {status} {text}"
+
+    status, _, text = call(s.base, "GET", "/api/accounts")
+    assert status == 401, f"unauthenticated accounts -> {status} {text}"
+    status, _, text = call(s.base, "GET", "/api/accounts",
+                           headers={"Authorization": "Bearer not-a-jwt"})
+    assert status == 401, f"invalid token -> {status} {text}"
+
+
+def test_fr18_authorization(s: Suite):
+    admin_login = call(s.base, "POST", "/api/auth/login",
+                       body={"username": "admin", "password": "proofledger-admin"})
+    assert admin_login[0] == 200, admin_login[2]
+    admin_token = admin_login[1]["token"]
+    demo_login = call(s.base, "POST", "/api/auth/login",
+                      body={"username": "demo", "password": "proofledger-demo"})
+    assert demo_login[0] == 200, demo_login[2]
+    demo_token = demo_login[1]["token"]
+
+    status, body, text = call(s.base, "GET", "/api/admin/users",
+                             headers={"Authorization": f"Bearer {admin_token}"})
+    assert status == 200 and isinstance(body, list), f"admin users -> {status} {text}"
+    names = {user.get("username") for user in body}
+    assert {"admin", "demo"} <= names, text
+    assert all(user.get("role") in {"ADMIN", "USER"} for user in body), text
+
+    status, _, text = call(s.base, "GET", "/api/admin/users",
+                          headers={"Authorization": f"Bearer {demo_token}"})
+    assert status == 403, f"demo admin route -> {status} {text}"
+
+
 def test_concurrency_overdraft(s: Suite):
     source = s.create_account("T10 Source", currency="KES", opening=1000)["id"]
     dest = s.create_account("T10 Dest", currency="KES", opening=0)["id"]
@@ -484,6 +565,7 @@ def main() -> int:
     base = (args[0] if args else "http://127.0.0.1:18081").rstrip("/")
     suite = Suite(base)
 
+    suite.login()
     if extra:
         suite.run("T-FR01-2", "extra 2-decimal currency from config", lambda: test_extra_currency_config(suite))
     else:
