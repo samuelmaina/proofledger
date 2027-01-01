@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -74,6 +74,80 @@ describe('App', () => {
 
     expect(await screen.findByText(/Integrity: FAILED/)).toBeInTheDocument();
     expect(screen.getByText('currency KES totals do not reconcile')).toBeInTheDocument();
+  });
+
+  it('does not reuse an Idempotency-Key when the same transfer is submitted again after success', async () => {
+    const idempotencyKeys: string[] = [];
+    let transferId = 0;
+    const accounts = [
+      { id: 1, name: 'Source', currency: 'KES', openingBalanceMinor: 10000, balanceMinor: 10000, version: 0, createdAt: '' },
+      { id: 2, name: 'Dest', currency: 'KES', openingBalanceMinor: 0, balanceMinor: 0, version: 0, createdAt: '' },
+    ];
+    const transfers: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const path = url.split('?')[0];
+      const method = init?.method ?? 'GET';
+      if (method === 'POST' && path === '/api/transfers') {
+        idempotencyKeys.push(String((init?.headers as Record<string, string>)['Idempotency-Key']));
+        transferId += 1;
+        const body = JSON.parse(String(init?.body)) as { sourceAccountId: number; destinationAccountId: number; amountMinor: number };
+        const created = {
+          id: transferId,
+          sourceAccountId: body.sourceAccountId,
+          destinationAccountId: body.destinationAccountId,
+          currency: 'KES',
+          amountMinor: body.amountMinor,
+          createdAt: '2027-01-01T00:00:00Z',
+          replayed: false,
+          postings: [
+            { accountId: body.destinationAccountId, direction: 'DEBIT', amountMinor: body.amountMinor },
+            { accountId: body.sourceAccountId, direction: 'CREDIT', amountMinor: body.amountMinor },
+          ],
+        };
+        transfers.push(created);
+        return jsonResponse(created, 201);
+      }
+      if (path === '/api/currencies') {
+        return jsonResponse({ defaultCurrency: 'KES', currencies: [{ code: 'KES', decimals: 2 }, { code: 'USD', decimals: 2 }] });
+      }
+      if (path === '/api/accounts') {
+        return jsonResponse(accounts);
+      }
+      if (path === '/api/transfers') {
+        return jsonResponse(transfers.map((item) => {
+          const { postings: _postings, replayed: _replayed, ...summary } = item;
+          void _postings;
+          void _replayed;
+          return summary;
+        }));
+      }
+      if (path.startsWith('/api/transfers/')) {
+        const id = Number(path.split('/').pop());
+        return jsonResponse(transfers.find((item) => item.id === id));
+      }
+      if (path === '/api/integrity') {
+        return jsonResponse({ ok: true, totals: [], accountsChecked: 2, transfersChecked: transfers.length, problems: [] });
+      }
+      return jsonResponse({ title: 'Not found', status: 404 }, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    const source = await screen.findByLabelText('Source account');
+    await screen.findByRole('option', { name: /#1 Source/ });
+    fireEvent.change(source, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Destination account (same currency)'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Amount (major units)'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post transfer' }));
+    await waitFor(() => expect(idempotencyKeys).toHaveLength(1));
+
+    fireEvent.change(screen.getByLabelText('Amount (major units)'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post transfer' }));
+    await waitFor(() => expect(idempotencyKeys).toHaveLength(2));
+    expect(idempotencyKeys[0]).toBeTruthy();
+    expect(idempotencyKeys[1]).toBeTruthy();
+    expect(idempotencyKeys[0]).not.toBe(idempotencyKeys[1]);
   });
 
   it('defaults the account currency to the configured default and offers enabled currencies', async () => {
