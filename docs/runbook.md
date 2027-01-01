@@ -46,7 +46,7 @@ npm ci
 npm run dev
 ```
 
-The Vite dev server on port 5173 proxies `/api` to the Spring Boot API on
+The Vite dev server on port 5173 proxies `/api/v1` to the Spring Boot API on
 `http://127.0.0.1:8080`. There is no server-side rendering and no CDN.
 
 ## Run the app
@@ -80,8 +80,8 @@ secret is `proofledger-local-demo-jwt-secret-change-me-now` by default; set
 `PROOFLEDGER_JWT_SECRET` to at least 32 bytes before any shared use.
 
 Open `http://127.0.0.1:8080/` for the ledger client, or
-`http://127.0.0.1:8080/admin` for the read-only admin panel. API calls require
-`Authorization: Bearer <jwt>` except `POST /api/auth/login`.
+`http://127.0.0.1:8080/admin` for the admin panel. API calls require
+`Authorization: Bearer <jwt>` except `POST /api/v1/v1/auth/login`.
 
 Check that the packaged app serves the admin route:
 
@@ -89,8 +89,8 @@ Check that the packaged app serves the admin route:
 curl -s http://127.0.0.1:8080/admin | grep -q "<title>ProofLedger</title>" && echo ADMIN_OK
 ```
 
-Expected result: `ADMIN_OK`. The admin panel is read-only. Ledger data and local
-users are never changed from the UI; admin routes require an ADMIN JWT.
+Expected result: `ADMIN_OK`. The admin panel can create users through `POST /api/v1/admin/users`. Ledger data
+stays append-only; admin routes require an ADMIN JWT.
 
 ## Run Java tests against PostgreSQL
 
@@ -158,5 +158,5 @@ psql -d proofledger -c "drop schema public cascade; create schema public authori
   The local PostgreSQL demo role owns the database and has full rights; production
   needs a restricted database role with only INSERT/SELECT on ledger tables.
 - The browser was not tested in a real browser here; client tests run in jsdom.
-- The `/admin` panel has no login and exposes ledger data on localhost only. It is
-  read-only and adds no update or delete paths.
+- The `/admin` panel requires an ADMIN JWT and exposes ledger data on localhost only.
+  It can create users; it adds no update or delete paths for ledger data.

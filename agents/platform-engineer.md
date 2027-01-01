@@ -36,3 +36,9 @@ Goals:
 - Administrators can create local users from the admin UI; backend `POST /api/admin/users` supports this.
 - `TransferConcurrencyAndRollbackTest` now cleans shared H2 data after each test to avoid CI contamination.
 - Real-time development uses the backend on `http://127.0.0.1:8080` and the Vite dev server for the UI.
+
+## v0.2.1 notes (append-only)
+
+- API routes now use the `/api/v1/...` URL prefix. The temporary `/api/version` endpoint and `X-App-Version` header were removed.
+- The admin panel can create users through `POST /api/v1/admin/users`.
+- Frontend and acceptance tests use `/api/v1/...`.

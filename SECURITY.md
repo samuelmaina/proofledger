@@ -28,13 +28,13 @@ customer data.
 - API errors use `ProblemDetail` without stack traces or SQL details.
 - The React client renders server text as text nodes and does not use raw HTML
   insertion or proof endpoints.
-- The read-only admin panel at `/admin` uses existing GET endpoints only. It has
-  no forms, mutation controls, or proof calls, and shows the test-money and local
-  read-only notices.
+- The admin panel at `/admin` uses GET endpoints for ledger data and
+  `POST /api/v1/admin/users` for ADMIN user creation. It has no ledger mutation
+  controls or proof calls, and shows the test-money and local notices.
 - Local authentication uses BCrypt password hashes, standard HS256 JWT bearer
   tokens with hashed `jti` revocation rows, an 8-hour expiry, and logout. Every
-  `/api` route except `POST /api/auth/login` requires a bearer token;
-  `/api/admin/**` requires the ADMIN role. Security headers are added to API
+  `/api/v1` route except `POST /api/v1/v1/auth/login` requires a bearer token;
+  `/api/v1/v1/admin/**` requires the ADMIN role. Security headers are added to API
   responses.
 - No production secrets are stored in the repository; default demo credentials and
   the JWT secret must be replaced through environment variables. No CI secrets

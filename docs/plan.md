@@ -61,6 +61,9 @@ dependencies.
       themed responsive UI, and version display. Verified on the integrated tree:
       11 domain + 43 app tests, 25 frontend tests, and acceptance T-FR17/T-FR18.
       Code Reviewer: APPROVE WITH COMMENTS (`docs/reviews/auth-ui-review.md`).
+- [x] API URL versioning and admin user creation: all API routes moved to `/api/v1/...`,
+      frontend and tests updated, and ADMIN can create users from `/admin`.
+
 
 ## Final integration note
 

@@ -1,7 +1,7 @@
 # ProofLedger design (first version)
 
 Owner: Solution Architect. Sources: `docs/brief.md`, `docs/requirements.md`,
-`docs/contracts/api.md`.
+`docs/contracts/api/v1.md`.
 
 ## 1. Context and constraints
 
@@ -183,7 +183,7 @@ are covered by guards and tests. The proof is about the code, not each transfer.
 
 ## 7. Transaction verification and integrity
 
-`GET /api/integrity` recomputes from stored rows and returns `ok`, `totals`,
+`GET /api/v1/v1/integrity` recomputes from stored rows and returns `ok`, `totals`,
 `accountsChecked`, `transfersChecked`, and `problems` (no certificate count).
 Checks, per currency where relevant:
 - Each account balance derived from opening plus entries is at least 0 and at most
@@ -202,18 +202,18 @@ There is no per-transfer proof endpoint.
 
 ## 8. API and error mapping
 
-Endpoints: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`,
-`GET/POST /api/admin/users`, `GET /api/currencies`, `POST/GET /api/accounts`,
-`POST/GET /api/transfers`, `GET /api/transfers/{id}`, `GET /api/integrity`.
-No proof endpoints exist. All `/api` endpoints except login require a bearer
-token; `/api/admin/**` also requires the `ADMIN` role.
+Endpoints: `POST /api/v1/v1/auth/login`, `GET /api/v1/v1/auth/me`, `POST /api/v1/v1/auth/logout`,
+`GET/POST /api/v1/v1/admin/users`, `GET /api/v1/v1/currencies`, `POST/GET /api/v1/v1/accounts`,
+`POST/GET /api/v1/v1/transfers`, `GET /api/v1/v1/transfers/{id}`, `GET /api/v1/v1/integrity`.
+No proof endpoints exist. All `/api/v1` endpoints except login require a bearer
+token; `/api/v1/v1/admin/**` also requires the `ADMIN` role.
 
 Status mapping: `400` invalid input, bad `Idempotency-Key`, unknown/disabled
 currency, or cross-currency transfer; `404` missing account or transfer; `409`
 idempotency conflict; `422` insufficient funds or balance limit; `500` unexpected
 failure. Errors use `ProblemDetail` with `status`, `title`, and `detail` and no
 stack traces or secrets. DTO validation happens in `app`; domain rules in
-`ledger-domain`; JSON shapes follow `docs/contracts/api.md`.
+`ledger-domain`; JSON shapes follow `docs/contracts/api/v1.md`.
 
 ## 9. Frontend design
 
@@ -236,11 +236,11 @@ the bearer token from browser storage and reports `401`/`403` errors.
 - React renders server text as text nodes; no raw HTML insertion. Accessible labels,
   visible focus, high contrast, and layout from 360 px upward.
 
-## 10. Read-only admin panel
+## 10. Admin panel
 
 The web client serves a read-only operator view at `/admin`. It uses the existing
-read endpoints only: `GET /api/currencies`, `GET /api/accounts`,
-`GET /api/transfers`, `GET /api/transfers/{id}`, and `GET /api/integrity`. No API
+read endpoints only: `GET /api/v1/v1/currencies`, `GET /api/v1/v1/accounts`,
+`GET /api/v1/v1/transfers`, `GET /api/v1/v1/transfers/{id}`, and `GET /api/v1/v1/integrity`. No API
 contract change is needed.
 
 - Spring Boot forwards `GET /admin` and `GET /admin/` to `/index.html` so a
@@ -249,11 +249,11 @@ contract change is needed.
 - The admin view shows integrity status and problems, per-currency totals (never
   combined), the default and enabled currencies with `decimals: 2`, full account
   records, and full transfer entries (DEBIT and CREDIT postings).
-- It is read-only: no forms, no create/update/delete controls, no proof endpoint
-  calls, and no new write API. The append-only ledger rules stay unchanged.
+- It shows the "Test money only" label and a local notice. Ledger data stays
+  read-only; ADMIN users can create users through `POST /api/v1/admin/users`.
 - It requires a signed-in `ADMIN` user. A `USER` gets a forbidden view and no
   admin link. The panel stays read-only for ledger data and adds only a read-only
-  user list from `GET /api/admin/users`.
+  user list from `GET /api/v1/v1/admin/users`.
 - It shows the "Test money only" label and a local read-only notice.
 
 ## 11. Failure modes and limits
@@ -273,7 +273,7 @@ contract change is needed.
 | Tampered database rows | Integrity recomputes balances/totals and checks journal rules, reporting problems. |
 | OpenJML or H2 mismatch with production DB | Local demo only; production DB permissions, backups, and more tests are out of scope. |
 | Admin direct link fails in packaged app | Explicit `/admin` forward to `/index.html`; backend test and black-box acceptance check. |
-| Admin panel exposes ledger data to an unauthorized user | Bearer authentication on every `/api` route except login; `ADMIN` role check on `/api/admin/**`; client hides `/admin` from `USER`; backend, acceptance, and client tests. |
+| Admin panel exposes ledger data to an unauthorized user | Bearer authentication on every `/api/v1` route except login; `ADMIN` role check on `/api/v1/v1/admin/**`; client hides `/admin` from `USER`; backend, acceptance, and client tests. |
 | Stolen or leaked browser token | HS256 JWT signed with a configured 32+ byte secret, hashed `jti` session row, 8-hour expiry, logout revokes, server-side auth filter, security headers; localStorage risk accepted for local demo. |
 | Password database leak | Spring Security BCrypt hashes (strength 10, fresh salt); generic login error; no hash in any response. |
 | Login brute force | Accepted for local demo on localhost; rate limiting and lockout are required before shared or public use. |
@@ -291,9 +291,9 @@ created time) and `auth_sessions` (unique SHA-256 hash of the JWT `jti`, user
 id, created time, expiry time). No ledger table changes. Tokens are standard
 HS256 JWTs signed with Nimbus JOSE+JWT and a configured secret. A servlet filter
 verifies the JWT signature and claims, loads the user by the hashed `jti`
-session row, checks `ADMIN` for `/api/admin/**`, writes ProblemDetail
+session row, checks `ADMIN` for `/api/v1/v1/admin/**`, writes ProblemDetail
 `401`/`403` errors, and adds basic security headers. Bootstrap users come from configuration and environment
 variables. The React client stores the token, shows a login screen when needed,
 hides `/admin` from `USER`, and uses Tailwind CSS v4 with light/dark and accent
 tokens, motion, and responsive layouts. See ADR 0003 and the accepted proposal
-`docs/proposals/api-auth.md`.
+`docs/proposals/api/v1-auth.md`.

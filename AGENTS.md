@@ -66,3 +66,8 @@ The owner works test-first in code and check-first in non-code work. This is not
 2. Commit your change on your branch with a short message that says why.
 3. Write `.agent-done` in your worktree with your branch, commit, checks, and open questions.
 4. Do not merge your branch. The Delivery Lead merges after review.
+
+## v0.2.1 notes (append-only)
+
+- API routes use `/api/v1/...`.
+- Admin user creation is available from the admin panel.
