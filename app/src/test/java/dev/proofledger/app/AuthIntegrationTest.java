@@ -52,11 +52,11 @@ class AuthIntegrationTest {
     @Test
     void unauthenticatedApiRequestsReturn401ProblemDetail() throws Exception {
         for (var request : List.of(
-                get("/api/accounts"),
-                get("/api/currencies"),
-                get("/api/transfers"),
-                get("/api/integrity"),
-                post("/api/accounts").contentType(MediaType.APPLICATION_JSON)
+                get("/api/v1/accounts"),
+                get("/api/v1/currencies"),
+                get("/api/v1/transfers"),
+                get("/api/v1/integrity"),
+                post("/api/v1/accounts").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"NoAuth\",\"openingBalanceMinor\":1}"))) {
             mockMvc.perform(request)
                     .andExpect(status().isUnauthorized())
@@ -71,7 +71,7 @@ class AuthIntegrationTest {
     @Test
     void rejectsMalformedAndUnknownBearerTokens() throws Exception {
         for (String header : List.of("Basic abc", "Bearer", "Bearer ", "Bearer not-a-real-token", "not-a-header")) {
-            mockMvc.perform(get("/api/accounts").header("Authorization", header))
+            mockMvc.perform(get("/api/v1/accounts").header("Authorization", header))
                     .andExpect(status().isUnauthorized())
                     .andExpect(header().string("WWW-Authenticate", "Bearer"))
                     .andExpect(jsonPath("$.status").value(401));
@@ -80,7 +80,7 @@ class AuthIntegrationTest {
 
     @Test
     void loginReturnsTokenAndUserWithoutPasswordDataAndMeWorks() throws Exception {
-        MvcResult login = mockMvc.perform(post("/api/auth/login")
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody("admin", "proofledger-admin")))
                 .andExpect(status().isOk())
@@ -97,13 +97,13 @@ class AuthIntegrationTest {
         String token = JsonPath.read(body, "$.token");
         assertFalse(body.toLowerCase().contains("pbkdf2"), "login response must not include password hash");
 
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("admin"))
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
-        mockMvc.perform(get("/api/accounts").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/accounts").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
 
@@ -112,7 +112,7 @@ class AuthIntegrationTest {
         for (String[] pair : new String[][]{
                 {"admin", "wrong-password-123"},
                 {"no-such-user", "proofledger-admin"}}) {
-            mockMvc.perform(post("/api/auth/login")
+            mockMvc.perform(post("/api/v1/auth/login")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(loginBody(pair[0], pair[1])))
                     .andExpect(status().isUnauthorized())
@@ -122,7 +122,7 @@ class AuthIntegrationTest {
         }
         for (String body : List.of("{}", "{\"username\":\"admin\"}", "{\"username\":\"\",\"password\":\"x\"}",
                 "{\"username\":\"admin\",\"password\":\"\"}")) {
-            mockMvc.perform(post("/api/auth/login")
+            mockMvc.perform(post("/api/v1/auth/login")
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
@@ -131,9 +131,9 @@ class AuthIntegrationTest {
     @Test
     void logoutRevokesToken() throws Exception {
         String token = login("admin", "proofledger-admin");
-        mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + token))
+        mockMvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -146,7 +146,7 @@ class AuthIntegrationTest {
         String jti = UUID.randomUUID().toString();
         String raw = jwtService.issue(admin, past, past.plus(1, ChronoUnit.HOURS), jti);
         sessionRepository.insert(jti, admin.id(), past, past.plus(1, ChronoUnit.HOURS));
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + raw))
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + raw))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -154,7 +154,7 @@ class AuthIntegrationTest {
     void tamperedJwtSignatureIsRejected() throws Exception {
         String token = login("admin", "proofledger-admin");
         String tampered = token.substring(0, token.length() - 2) + (token.endsWith("AA") ? "BB" : "AA");
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tampered))
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + tampered))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -175,15 +175,15 @@ class AuthIntegrationTest {
     @Test
     void regularUserCanUseLedgerButGets403OnAdminEndpoints() throws Exception {
         String token = login("demo", "proofledger-demo");
-        mockMvc.perform(get("/api/accounts").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/accounts").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/currencies").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/currencies").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.title").value("Forbidden"));
-        mockMvc.perform(post("/api/admin/users")
+        mockMvc.perform(post("/api/v1/admin/users")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createUserBody("blocked" + suffix(), "correct-horse-1", "USER")))
@@ -196,7 +196,7 @@ class AuthIntegrationTest {
     void adminCanListAndCreateUsersWithoutLeakingHashes() throws Exception {
         String token = login("admin", "proofledger-admin");
         String username = "alice" + suffix();
-        MvcResult created = mockMvc.perform(post("/api/admin/users")
+        MvcResult created = mockMvc.perform(post("/api/v1/admin/users")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createUserBody(username, "correct-horse-1", "USER")))
@@ -209,7 +209,7 @@ class AuthIntegrationTest {
                 .andReturn();
         assertFalse(created.getResponse().getContentAsString().toLowerCase().contains("pbkdf2"));
 
-        mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.username == '" + username + "')].role").value("USER"))
                 .andExpect(jsonPath("$[0].username").value("admin"))
@@ -217,13 +217,13 @@ class AuthIntegrationTest {
 
         // New user can log in and is not an admin.
         String userToken = login(username, "correct-horse-1");
-        mockMvc.perform(get("/api/accounts").header("Authorization", "Bearer " + userToken))
+        mockMvc.perform(get("/api/v1/accounts").header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + userToken))
+        mockMvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isForbidden());
 
         // Duplicate username is a conflict.
-        mockMvc.perform(post("/api/admin/users")
+        mockMvc.perform(post("/api/v1/admin/users")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createUserBody(username, "another-password-1", "USER")))
@@ -236,7 +236,7 @@ class AuthIntegrationTest {
                 createUserBody("UpperCase", "correct-horse-1", "USER"),
                 createUserBody("validname", "short", "USER"),
                 createUserBody("validname", "correct-horse-1", "OWNER"))) {
-            mockMvc.perform(post("/api/admin/users")
+            mockMvc.perform(post("/api/v1/admin/users")
                             .header("Authorization", "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
@@ -247,14 +247,14 @@ class AuthIntegrationTest {
     void adminCanCreateAdminUser() throws Exception {
         String token = login("admin", "proofledger-admin");
         String username = "root" + suffix();
-        mockMvc.perform(post("/api/admin/users")
+        mockMvc.perform(post("/api/v1/admin/users")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createUserBody(username, "correct-horse-1", "ADMIN")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("ADMIN"));
         String adminToken = login(username, "correct-horse-1");
-        mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + adminToken))
+        mockMvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
     }
 
@@ -271,7 +271,7 @@ class AuthIntegrationTest {
     @Test
     void securityHeadersArePresent() throws Exception {
         String token = login("admin", "proofledger-admin");
-        mockMvc.perform(get("/api/accounts").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/accounts").header("Authorization", "Bearer " + token))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
@@ -279,7 +279,7 @@ class AuthIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(username, password)))
                 .andExpect(status().isOk())

@@ -12,7 +12,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -31,13 +30,10 @@ public class AuthFilter extends OncePerRequestFilter {
 
     private final AuthService authService;
     private final ObjectMapper objectMapper;
-    private final String appVersion;
 
-    public AuthFilter(AuthService authService, ObjectMapper objectMapper,
-                      @Value("${proofledger.app.version:0.2.0}") String appVersion) {
+    public AuthFilter(AuthService authService, ObjectMapper objectMapper) {
         this.authService = authService;
         this.objectMapper = objectMapper;
-        this.appVersion = appVersion;
     }
 
     @Override
@@ -47,11 +43,10 @@ public class AuthFilter extends OncePerRequestFilter {
         response.setHeader("X-Frame-Options", "DENY");
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader("Content-Security-Policy", CSP);
-        response.setHeader("X-App-Version", appVersion);
 
         String path = request.getRequestURI();
-        boolean api = path.equals("/api") || path.startsWith("/api/");
-        if (!api || path.equals("/api/auth/login") || path.equals("/api/version")) {
+        boolean api = path.equals("/api/v1") || path.startsWith("/api/v1/");
+        if (!api || path.equals("/api/v1/auth/login")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -73,7 +68,7 @@ public class AuthFilter extends OncePerRequestFilter {
         }
         request.setAttribute(USER_ATTRIBUTE, user.get());
         request.setAttribute(TOKEN_ATTRIBUTE, token);
-        boolean adminPath = path.equals("/api/admin") || path.startsWith("/api/admin/");
+        boolean adminPath = path.equals("/api/v1/admin") || path.startsWith("/api/v1/admin/");
         if (adminPath && !"ADMIN".equals(user.get().role())) {
             forbidden(response, "admin role required");
             return;

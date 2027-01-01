@@ -86,14 +86,14 @@ class Suite:
         return call(self.base, "POST", path, body=body, **kw)
 
     def accounts(self):
-        status, body, text = self.get("/api/accounts")
-        assert status == 200, f"GET /api/accounts -> {status} {text}"
+        status, body, text = self.get("/api/v1/accounts")
+        assert status == 200, f"GET /api/v1/accounts -> {status} {text}"
         return body
 
     def login(self, username="admin", password="proofledger-admin"):
-        status, body, text = call(self.base, "POST", "/api/auth/login",
+        status, body, text = call(self.base, "POST", "/api/v1/auth/login",
                                  body={"username": username, "password": password})
-        assert status == 200, f"POST /api/auth/login -> {status} {text}"
+        assert status == 200, f"POST /api/v1/auth/login -> {status} {text}"
         assert isinstance(body, dict) and body.get("token"), text
         assert body.get("tokenType") == "Bearer", text
         self.token = body["token"]
@@ -113,14 +113,14 @@ class Suite:
         payload = {"name": name, "openingBalanceMinor": opening}
         if currency is not None:
             payload["currency"] = currency
-        status, body, text = self.post("/api/accounts", payload)
+        status, body, text = self.post("/api/v1/accounts", payload)
         assert status == expect, f"create account expected {expect} got {status}: {text}"
         return body
 
     def transfer(self, source, destination, amount, idem=None, expect=201):
         headers = {} if idem is None else {"Idempotency-Key": idem}
         status, body, text = self.post(
-            "/api/transfers",
+            "/api/v1/transfers",
             {"sourceAccountId": source, "destinationAccountId": destination, "amountMinor": amount},
             headers=headers,
         )
@@ -128,8 +128,8 @@ class Suite:
         return body
 
     def transfer_count(self):
-        status, body, text = self.get("/api/transfers")
-        assert status == 200, f"GET /api/transfers -> {status} {text}"
+        status, body, text = self.get("/api/v1/transfers")
+        assert status == 200, f"GET /api/v1/transfers -> {status} {text}"
         return len(body)
 
     def balance(self, account_id):
@@ -145,7 +145,7 @@ def check_problem(status, body, expected_status):
 
 
 def test_fr01_currencies(s: Suite):
-    status, body, text = s.get("/api/currencies")
+    status, body, text = s.get("/api/v1/currencies")
     assert status == 200, f"status {status} {text}"
     assert body["defaultCurrency"] == "KES", body
     codes = [item["code"] for item in body["currencies"]]
@@ -178,7 +178,7 @@ def test_fr02_accounts(s: Suite):
         {"name": "Bad", "currency": "US", "openingBalanceMinor": 100},
     ]
     for payload in invalid:
-        status, body, text = s.post("/api/accounts", payload)
+        status, body, text = s.post("/api/v1/accounts", payload)
         check_problem(status, body, 400)
     assert len(s.accounts()) == before, "invalid account requests must not store rows"
 
@@ -189,18 +189,18 @@ def test_fr02_accounts(s: Suite):
 def test_fr03_list_filter(s: Suite):
     kes = s.create_account("Filter KES", currency="KES", opening=100)
     usd = s.create_account("Filter USD", currency="USD", opening=200)
-    status, items, text = s.get("/api/accounts")
+    status, items, text = s.get("/api/v1/accounts")
     assert status == 200, text
     ids = [item["id"] for item in items]
     assert ids == sorted(ids), "accounts must be ordered by id"
-    status, usd_only, text = s.get("/api/accounts?currency=USD")
+    status, usd_only, text = s.get("/api/v1/accounts?currency=USD")
     assert status == 200, text
     assert all(item["currency"] == "USD" for item in usd_only), usd_only
     assert any(item["id"] == usd["id"] for item in usd_only), usd_only
     assert all(item["id"] != kes["id"] for item in usd_only), usd_only
-    status, kes_only, text = s.get("/api/accounts?currency=KES")
+    status, kes_only, text = s.get("/api/v1/accounts?currency=KES")
     assert status == 200 and all(item["currency"] == "KES" for item in kes_only), text
-    status, body, text = s.get("/api/accounts?currency=EUR")
+    status, body, text = s.get("/api/v1/accounts?currency=EUR")
     check_problem(status, body, 400)
 
 
@@ -225,19 +225,19 @@ def test_fr04_transfer_shape_and_validation(s: Suite):
     for amount in (0, -1, MAX + 1):
         s.transfer(source, dest, amount, key(), expect=400)
     status, body, _ = s.post(
-        "/api/transfers",
+        "/api/v1/transfers",
         {"sourceAccountId": source, "destinationAccountId": dest, "amountMinor": 10.5},
         headers={"Idempotency-Key": key()},
     )
     check_problem(status, body, 400)
     status, body, _ = s.post(
-        "/api/transfers",
+        "/api/v1/transfers",
         {"sourceAccountId": source, "destinationAccountId": dest, "amountMinor": 100},
     )
     check_problem(status, body, 400)
     for bad_key in ("", "   ", "a" * 81):
         status, body, _ = s.post(
-            "/api/transfers",
+            "/api/v1/transfers",
             {"sourceAccountId": source, "destinationAccountId": dest, "amountMinor": 100},
             headers={"Idempotency-Key": bad_key},
         )
@@ -296,22 +296,22 @@ def test_fr08_fr09_append_only_and_no_proof(s: Suite):
     tid = transfer["id"]
     assert "proof" not in json.dumps(transfer).lower(), "transfer response must not include a proof certificate"
 
-    status, body, _ = call(s.base, "PUT", f"/api/transfers/{tid}", body={}, headers=s.auth_headers())
+    status, body, _ = call(s.base, "PUT", f"/api/v1/transfers/{tid}", body={}, headers=s.auth_headers())
     check_problem(status, body, 405)
-    status, body, _ = call(s.base, "DELETE", f"/api/transfers/{tid}", headers=s.auth_headers())
+    status, body, _ = call(s.base, "DELETE", f"/api/v1/transfers/{tid}", headers=s.auth_headers())
     check_problem(status, body, 405)
-    status, body, _ = call(s.base, "DELETE", f"/api/accounts/{source}", headers=s.auth_headers())
+    status, body, _ = call(s.base, "DELETE", f"/api/v1/accounts/{source}", headers=s.auth_headers())
     check_problem(status, body, 404)
-    for path in (f"/api/transfers/{tid}/proof", "/api/proofs", "/api/proofs/verify"):
+    for path in (f"/api/v1/transfers/{tid}/proof", "/api/v1/proofs", "/api/v1/proofs/verify"):
         status, body, _ = s.get(path)
         check_problem(status, body, 404)
-    status, body, _ = s.post("/api/proofs/verify", {})
+    status, body, _ = s.post("/api/v1/proofs/verify", {})
     check_problem(status, body, 404)
     assert s.balance(source) == 900 and s.balance(dest) == 100
 
 
 def test_fr10_integrity(s: Suite):
-    status, report, text = s.get("/api/integrity")
+    status, report, text = s.get("/api/v1/integrity")
     assert status == 200, text
     assert report["ok"] is True, report
     assert report["problems"] == [], report
@@ -339,7 +339,7 @@ def test_fr11_read_endpoints(s: Suite):
     dest = s.create_account("T11 Dest", currency="USD", opening=0)["id"]
     first = s.transfer(source, dest, 100, key())
     second = s.transfer(source, dest, 200, key())
-    status, items, text = s.get("/api/transfers")
+    status, items, text = s.get("/api/v1/transfers")
     assert status == 200, text
     ids = [item["id"] for item in items]
     assert ids == sorted(ids, reverse=True), f"transfers not newest first: {ids[:10]}"
@@ -348,23 +348,23 @@ def test_fr11_read_endpoints(s: Suite):
         assert "currency" in item and item["currency"] == "USD", item
         assert "postings" not in item, item
         assert "replayed" not in item, item
-    status, detail, text = s.get(f"/api/transfers/{first['id']}")
+    status, detail, text = s.get(f"/api/v1/transfers/{first['id']}")
     assert status == 200, text
     assert detail["id"] == first["id"] and len(detail["postings"]) == 2, detail
     assert detail["replayed"] is False and detail["currency"] == "USD", detail
     assert detail["sourceAccountId"] == source and detail["destinationAccountId"] == dest, detail
-    status, body, _ = s.get("/api/transfers/987654")
+    status, body, _ = s.get("/api/v1/transfers/987654")
     check_problem(status, body, 404)
 
 
 def test_fr12_error_shape(s: Suite):
-    status, body, _ = s.get("/api/no-such-path")
+    status, body, _ = s.get("/api/v1/no-such-path")
     check_problem(status, body, 404)
-    status, body, _ = s.post("/api/accounts", raw="{not json")
+    status, body, _ = s.post("/api/v1/accounts", raw="{not json")
     check_problem(status, body, 400)
-    status, body, _ = s.post("/api/accounts", {"name": "Bad", "currency": "EUR", "openingBalanceMinor": 1})
+    status, body, _ = s.post("/api/v1/accounts", {"name": "Bad", "currency": "EUR", "openingBalanceMinor": 1})
     check_problem(status, body, 400)
-    status, body, _ = s.get("/api/accounts/1")
+    status, body, _ = s.get("/api/v1/accounts/1")
     check_problem(status, body, 404)
 
 
@@ -412,57 +412,57 @@ def test_fr16_admin_panel_served(s: Suite):
 
 
 def test_fr17_authentication(s: Suite):
-    status, body, text = call(s.base, "POST", "/api/auth/login",
+    status, body, text = call(s.base, "POST", "/api/v1/auth/login",
                               body={"username": "admin", "password": "proofledger-admin"})
     assert status == 200, f"admin login -> {status} {text}"
     assert isinstance(body, dict)
     token = body["token"]
     assert token and body.get("tokenType") == "Bearer", text
     assert body["user"]["username"] == "admin" and body["user"]["role"] == "ADMIN", text
-    status, me, text = call(s.base, "GET", "/api/auth/me",
+    status, me, text = call(s.base, "GET", "/api/v1/auth/me",
                            headers={"Authorization": f"Bearer {token}"})
     assert status == 200 and me["username"] == "admin", f"me -> {status} {text}"
-    status, _, text = call(s.base, "POST", "/api/auth/logout",
+    status, _, text = call(s.base, "POST", "/api/v1/auth/logout",
                            headers={"Authorization": f"Bearer {token}"})
     assert status == 204, f"logout -> {status} {text}"
-    status, _, text = call(s.base, "GET", "/api/auth/me",
+    status, _, text = call(s.base, "GET", "/api/v1/auth/me",
                            headers={"Authorization": f"Bearer {token}"})
     assert status == 401, f"revoked token -> {status} {text}"
 
-    status, body, text = call(s.base, "POST", "/api/auth/login",
+    status, body, text = call(s.base, "POST", "/api/v1/auth/login",
                               body={"username": "admin", "password": "wrong-password"})
     assert status == 401, f"bad password -> {status} {text}"
     assert isinstance(body, dict) and body.get("detail") == "invalid username or password", text
 
-    status, body, text = call(s.base, "POST", "/api/auth/login",
+    status, body, text = call(s.base, "POST", "/api/v1/auth/login",
                               body={"username": "missing-user", "password": "wrong-password"})
     assert status == 401, f"unknown user -> {status} {text}"
 
-    status, _, text = call(s.base, "GET", "/api/accounts")
+    status, _, text = call(s.base, "GET", "/api/v1/accounts")
     assert status == 401, f"unauthenticated accounts -> {status} {text}"
-    status, _, text = call(s.base, "GET", "/api/accounts",
+    status, _, text = call(s.base, "GET", "/api/v1/accounts",
                            headers={"Authorization": "Bearer not-a-jwt"})
     assert status == 401, f"invalid token -> {status} {text}"
 
 
 def test_fr18_authorization(s: Suite):
-    admin_login = call(s.base, "POST", "/api/auth/login",
+    admin_login = call(s.base, "POST", "/api/v1/auth/login",
                        body={"username": "admin", "password": "proofledger-admin"})
     assert admin_login[0] == 200, admin_login[2]
     admin_token = admin_login[1]["token"]
-    demo_login = call(s.base, "POST", "/api/auth/login",
+    demo_login = call(s.base, "POST", "/api/v1/auth/login",
                       body={"username": "demo", "password": "proofledger-demo"})
     assert demo_login[0] == 200, demo_login[2]
     demo_token = demo_login[1]["token"]
 
-    status, body, text = call(s.base, "GET", "/api/admin/users",
+    status, body, text = call(s.base, "GET", "/api/v1/admin/users",
                              headers={"Authorization": f"Bearer {admin_token}"})
     assert status == 200 and isinstance(body, list), f"admin users -> {status} {text}"
     names = {user.get("username") for user in body}
     assert {"admin", "demo"} <= names, text
     assert all(user.get("role") in {"ADMIN", "USER"} for user in body), text
 
-    status, _, text = call(s.base, "GET", "/api/admin/users",
+    status, _, text = call(s.base, "GET", "/api/v1/admin/users",
                           headers={"Authorization": f"Bearer {demo_token}"})
     assert status == 403, f"demo admin route -> {status} {text}"
 
@@ -477,7 +477,7 @@ def test_concurrency_overdraft(s: Suite):
         status, _, _ = call(
             s.base,
             "POST",
-            "/api/transfers",
+            "/api/v1/transfers",
             {"sourceAccountId": source, "destinationAccountId": dest, "amountMinor": 300},
             headers={"Idempotency-Key": key(), **s.auth_headers()},
         )
@@ -492,7 +492,7 @@ def test_concurrency_overdraft(s: Suite):
     assert results.count(201) == 3, f"expected 3 successes, got {results}"
     assert results.count(422) == 2, f"expected 2 overdraft rejections, got {results}"
     assert s.balance(source) == 100 and s.balance(dest) == 900, (s.balance(source), s.balance(dest))
-    status, report, _ = s.get("/api/integrity")
+    status, report, _ = s.get("/api/v1/integrity")
     assert status == 200 and report["ok"] is True, report
 
 
@@ -507,7 +507,7 @@ def test_concurrency_duplicate_key(s: Suite):
         status, body, _ = call(
             s.base,
             "POST",
-            "/api/transfers",
+            "/api/v1/transfers",
             {"sourceAccountId": source, "destinationAccountId": dest, "amountMinor": 100},
             headers={"Idempotency-Key": k, **s.auth_headers()},
         )
@@ -525,12 +525,12 @@ def test_concurrency_duplicate_key(s: Suite):
     ids = {body["id"] for status, body in results if status in (200, 201) and body}
     assert len(ids) == 1, f"all successful responses must reference one transfer: {ids}"
     assert s.balance(source) == 900 and s.balance(dest) == 100, (s.balance(source), s.balance(dest))
-    status, report, _ = s.get("/api/integrity")
+    status, report, _ = s.get("/api/v1/integrity")
     assert status == 200 and report["ok"] is True, report
 
 
 def test_extra_currency_config(s: Suite):
-    status, body, text = s.get("/api/currencies")
+    status, body, text = s.get("/api/v1/currencies")
     assert status == 200, text
     assert body["defaultCurrency"] == "KES", body
     codes = [item["code"] for item in body["currencies"]]
@@ -544,14 +544,14 @@ def test_extra_currency_config(s: Suite):
     assert transfer["currency"] == "EUR", transfer
     assert s.balance(eur_a["id"]) == 4775 and s.balance(eur_b["id"]) == 225
     # EUR -> KES is rejected as cross-currency.
-    status, body, _ = s.get("/api/accounts?currency=KES")
+    status, body, _ = s.get("/api/v1/accounts?currency=KES")
     assert status == 200, body
     kes_accounts = body
     if kes_accounts:
         s.transfer(eur_a["id"], kes_accounts[0]["id"], 100, key(), expect=400)
-    status, filtered, _ = s.get("/api/accounts?currency=EUR")
+    status, filtered, _ = s.get("/api/v1/accounts?currency=EUR")
     assert status == 200 and len(filtered) == 2 and all(a["currency"] == "EUR" for a in filtered), filtered
-    status, report, _ = s.get("/api/integrity")
+    status, report, _ = s.get("/api/v1/integrity")
     assert status == 200 and report["ok"] is True, report
     assert [t["currency"] for t in report["totals"]] == ["EUR"], report
 

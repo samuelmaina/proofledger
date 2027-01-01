@@ -491,7 +491,7 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
   const [newRole, setNewRole] = useState<'ADMIN' | 'USER'>('USER');
   const [creatingUser, setCreatingUser] = useState(false);
   const [userMessage, setUserMessage] = useState<string | null>(null);
-  const [apiVersion, setApiVersion] = useState<string | null>(null);
+
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -511,7 +511,6 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
       setTransfers(detailed);
       setIntegrity(integrityReport);
       setUsers(userList);
-      void api.getVersion().then((result) => setApiVersion(result.version)).catch(() => setApiVersion(null));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load admin data.');
     } finally {
@@ -715,7 +714,7 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
         <section className="card">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-lg font-bold tracking-tight">Local users</h3>
-            {apiVersion && <span className="text-xs opacity-60">API v{apiVersion}</span>}
+
           </div>
           <p className="text-sm opacity-70">
             Administrators can create local users here. Passwords must be at least 12 characters.
