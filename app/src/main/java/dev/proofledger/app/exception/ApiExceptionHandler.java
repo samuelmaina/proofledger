@@ -1,8 +1,10 @@
 package dev.proofledger.app.exception;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -17,6 +19,15 @@ import java.net.URI;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ProblemDetail> invalidCredentials(InvalidCredentialsException ex) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+        detail.setTitle("Unauthorized");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(detail);
+    }
 
     @ExceptionHandler(NotFoundException.class)
     public ProblemDetail notFound(NotFoundException ex) {
@@ -39,7 +50,15 @@ public class ApiExceptionHandler {
         return detail;
     }
 
+    @ExceptionHandler(UserConflictException.class)
+    public ProblemDetail userConflict(UserConflictException ex) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        detail.setTitle("Conflict");
+        return detail;
+    }
+
     @ExceptionHandler({
+            AuthValidationException.class,
             TransferValidationException.class,
             IllegalArgumentException.class,
             HttpMessageNotReadableException.class,
@@ -50,6 +69,9 @@ public class ApiExceptionHandler {
         String message = ex instanceof HttpMessageNotReadableException
                 ? "malformed request body"
                 : ex.getMessage();
+        if (ex instanceof AuthValidationException && message == null) {
+            message = "invalid user data";
+        }
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
         detail.setTitle("Bad request");
         return detail;

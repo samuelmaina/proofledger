@@ -1,6 +1,7 @@
 package dev.proofledger.app;
 
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -11,6 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +44,22 @@ class ProofLedgerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    private String authToken;
+
+    @BeforeEach
+    void loginForTests() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"proofledger-admin\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        authToken = JsonPath.read(result.getResponse().getContentAsString(), "$.token");
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {
+        return mockMvc.perform(builder.header("Authorization", "Bearer " + authToken));
+    }
+
     @Autowired
     private JdbcClient jdbc;
 
@@ -51,7 +70,7 @@ class ProofLedgerIntegrationTest {
     @Test
     void adminRouteForwardsToIndex() throws Exception {
         for (String path : List.of("/admin", "/admin/")) {
-            mockMvc.perform(get(path))
+            perform(get(path))
                     .andExpect(status().isOk())
                     .andExpect(forwardedUrl("/index.html"));
         }
@@ -60,7 +79,7 @@ class ProofLedgerIntegrationTest {
     // FR-01
     @Test
     void currenciesReturnsKesAndUsdWithTwoDecimals() throws Exception {
-        mockMvc.perform(get("/api/currencies"))
+        perform(get("/api/currencies"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultCurrency").value("KES"))
                 .andExpect(jsonPath("$.currencies.length()").value(2))
@@ -73,7 +92,7 @@ class ProofLedgerIntegrationTest {
     // FR-02
     @Test
     void createsAccountWithDefaultKesCurrency() throws Exception {
-        mockMvc.perform(post("/api/accounts")
+        perform(post("/api/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Ada Wallet\",\"openingBalanceMinor\":10000}"))
                 .andExpect(status().isCreated())
@@ -86,7 +105,7 @@ class ProofLedgerIntegrationTest {
 
     @Test
     void createsUsdAccount() throws Exception {
-        mockMvc.perform(post("/api/accounts")
+        perform(post("/api/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Dollar\",\"currency\":\"USD\",\"openingBalanceMinor\":2500}"))
                 .andExpect(status().isCreated())
@@ -96,12 +115,12 @@ class ProofLedgerIntegrationTest {
 
     @Test
     void rejectsUnknownOrDisabledCurrencyOnAccountCreation() throws Exception {
-        mockMvc.perform(post("/api/accounts")
+        perform(post("/api/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Euro\",\"currency\":\"EUR\",\"openingBalanceMinor\":100}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
-        mockMvc.perform(get("/api/accounts"))
+        perform(get("/api/accounts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
     }
@@ -117,17 +136,17 @@ class ProofLedgerIntegrationTest {
                 "{\"name\":\"Frac\",\"openingBalanceMinor\":10.5}",
                 "{\"name\":\"Text\",\"openingBalanceMinor\":\"abc\"}",
                 "{\"name\":\"BadCurrency\",\"currency\":\"US\",\"openingBalanceMinor\":10}")) {
-            mockMvc.perform(post("/api/accounts")
+            perform(post("/api/accounts")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body))
                     .andExpect(status().isBadRequest());
         }
-        mockMvc.perform(get("/api/accounts")).andExpect(jsonPath("$").isEmpty());
+        perform(get("/api/accounts")).andExpect(jsonPath("$").isEmpty());
     }
 
     @Test
     void acceptsAccountNameOfExactlyEightyCharactersAfterTrim() throws Exception {
-        mockMvc.perform(post("/api/accounts")
+        perform(post("/api/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"  " + "a".repeat(80) + "  \",\"openingBalanceMinor\":0}"))
                 .andExpect(status().isCreated())
@@ -141,19 +160,19 @@ class ProofLedgerIntegrationTest {
         long usd1 = createAccount("U1", "USD", 200);
         long kes2 = createAccount("K2", "KES", 300);
 
-        mockMvc.perform(get("/api/accounts"))
+        perform(get("/api/accounts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].id").value(kes1))
                 .andExpect(jsonPath("$[1].id").value(usd1))
                 .andExpect(jsonPath("$[2].id").value(kes2));
 
-        mockMvc.perform(get("/api/accounts").param("currency", "USD"))
+        perform(get("/api/accounts").param("currency", "USD"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(usd1));
 
-        mockMvc.perform(get("/api/accounts").param("currency", "EUR"))
+        perform(get("/api/accounts").param("currency", "EUR"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -164,7 +183,7 @@ class ProofLedgerIntegrationTest {
         long destination = createAccount("Destination", "KES", 0);
         String key = uniqueKey();
 
-        MvcResult result = mockMvc.perform(post("/api/transfers")
+        MvcResult result = perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 2500)))
@@ -192,14 +211,14 @@ class ProofLedgerIntegrationTest {
         assertEquals(7500, balanceOf(source));
         assertEquals(2500, balanceOf(destination));
 
-        mockMvc.perform(get("/api/transfers"))
+        perform(get("/api/transfers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(id))
                 .andExpect(jsonPath("$[0].currency").value("KES"))
                 .andExpect(jsonPath("$[0].postings").doesNotExist())
                 .andExpect(jsonPath("$[0].replayed").doesNotExist());
 
-        mockMvc.perform(get("/api/transfers/" + id))
+        perform(get("/api/transfers/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.postings.length()").value(2))
                 .andExpect(jsonPath("$.replayed").value(false));
@@ -210,7 +229,7 @@ class ProofLedgerIntegrationTest {
         long kes = createAccount("Kes", "KES", 10000);
         long usd = createAccount("Usd", "USD", 0);
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(kes, usd, 1000)))
@@ -228,40 +247,40 @@ class ProofLedgerIntegrationTest {
 
         long[] badAmounts = {0, -1, MAX + 1};
         for (long amount : badAmounts) {
-            mockMvc.perform(post("/api/transfers")
+            perform(post("/api/transfers")
                             .header("Idempotency-Key", uniqueKey())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(transferBody(source, destination, amount)))
                     .andExpect(status().isBadRequest());
         }
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, source, 100)))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, 999999, 100)))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sourceAccountId\":" + source + ",\"destinationAccountId\":" + destination
                                 + ",\"amountMinor\":10.5}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 100)))
                 .andExpect(status().isBadRequest());
         for (String key : List.of("", "   ", "a".repeat(81))) {
-            mockMvc.perform(post("/api/transfers")
+            perform(post("/api/transfers")
                             .header("Idempotency-Key", key)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(transferBody(source, destination, 100)))
                     .andExpect(status().isBadRequest());
         }
-        mockMvc.perform(get("/api/transfers/999999"))
+        perform(get("/api/transfers/999999"))
                 .andExpect(status().isNotFound());
         assertEquals(0, transferCount());
     }
@@ -272,7 +291,7 @@ class ProofLedgerIntegrationTest {
         long source = createAccount("Source", "KES", 1000);
         long destination = createAccount("Destination", "KES", 0);
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 2000)))
@@ -280,7 +299,7 @@ class ProofLedgerIntegrationTest {
         assertEquals(1000, balanceOf(source));
         assertEquals(0, balanceOf(destination));
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -294,14 +313,14 @@ class ProofLedgerIntegrationTest {
         long source = createAccount("Rich", "KES", 10000);
         long destination = createAccount("NearlyFull", "KES", MAX - 500);
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 501)))
                 .andExpect(status().isUnprocessableEntity());
         assertEquals(MAX - 500, balanceOf(destination));
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 500)))
@@ -316,7 +335,7 @@ class ProofLedgerIntegrationTest {
         long destination = createAccount("Destination", "KES", 0);
         String key = uniqueKey();
 
-        MvcResult first = mockMvc.perform(post("/api/transfers")
+        MvcResult first = perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -325,7 +344,7 @@ class ProofLedgerIntegrationTest {
                 .andReturn();
         long firstId = ((Number) JsonPath.read(first.getResponse().getContentAsString(), "$.id")).longValue();
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -339,7 +358,7 @@ class ProofLedgerIntegrationTest {
         assertEquals(1, transferCount());
         assertEquals(2, entryCount());
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -355,18 +374,18 @@ class ProofLedgerIntegrationTest {
         long other = createAccount("Other", "KES", 0);
         String key = uniqueKey();
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 2000)))
                 .andExpect(status().isConflict());
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, other, 1000)))
@@ -386,18 +405,18 @@ class ProofLedgerIntegrationTest {
         long usdSource = createAccount("UsdSource", "USD", 5000);
         long usdDest = createAccount("UsdDest", "USD", 0);
 
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(kesSource, kesDest, 2500)))
                 .andExpect(status().isCreated());
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(usdSource, usdDest, 1000)))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/api/integrity"))
+        perform(get("/api/integrity"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ok").value(true))
                 .andExpect(jsonPath("$.accountsChecked").value(4))
@@ -417,7 +436,7 @@ class ProofLedgerIntegrationTest {
     void integrityReportsProblemWhenTotalsDoNotReconcile() throws Exception {
         long source = createAccount("Source", "KES", 10000);
         long destination = createAccount("Destination", "KES", 0);
-        mockMvc.perform(post("/api/transfers")
+        perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -426,7 +445,7 @@ class ProofLedgerIntegrationTest {
         // Insert a transfer row with no ledger entries to simulate a bad ledger state.
         insertTransfer("bad-ledger-" + UUID.randomUUID(), source, destination, "KES", 100);
 
-        mockMvc.perform(get("/api/integrity"))
+        perform(get("/api/integrity"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ok").value(false))
                 .andExpect(jsonPath("$.problems").isNotEmpty());
@@ -437,7 +456,7 @@ class ProofLedgerIntegrationTest {
     void hasNoUpdateOrDeletePaths() throws Exception {
         long account = createAccount("Source", "KES", 10000);
         long destination = createAccount("Destination", "KES", 0);
-        MvcResult result = mockMvc.perform(post("/api/transfers")
+        MvcResult result = perform(post("/api/transfers")
                         .header("Idempotency-Key", uniqueKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(account, destination, 100)))
@@ -445,14 +464,14 @@ class ProofLedgerIntegrationTest {
                 .andReturn();
         long id = ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
 
-        mockMvc.perform(delete("/api/transfers/" + id)).andExpect(status().isMethodNotAllowed());
-        mockMvc.perform(put("/api/transfers/" + id)
+        perform(delete("/api/transfers/" + id)).andExpect(status().isMethodNotAllowed());
+        perform(put("/api/transfers/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isMethodNotAllowed());
-        mockMvc.perform(delete("/api/accounts/" + account)).andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/transfers/" + id + "/proof")).andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/proofs/verify").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        perform(delete("/api/accounts/" + account)).andExpect(status().isNotFound());
+        perform(get("/api/transfers/" + id + "/proof")).andExpect(status().isNotFound());
+        perform(post("/api/proofs/verify").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isNotFound());
     }
 
@@ -492,7 +511,7 @@ class ProofLedgerIntegrationTest {
                 .params(transferId, destination, "DEBIT", 100L, "KES", java.sql.Timestamp.from(Instant.now())).update();
         jdbc.sql("insert into ledger_entries (transfer_id, account_id, direction, amount_minor, currency, created_at) values (?,?,?,?,?,?)")
                 .params(transferId, source, "CREDIT", 100L, "KES", java.sql.Timestamp.from(Instant.now())).update();
-        mockMvcExecution(() -> mockMvc.perform(get("/api/integrity")).andExpect(jsonPath("$.ok").value(true)));
+        mockMvcExecution(() -> perform(get("/api/integrity")).andExpect(jsonPath("$.ok").value(true)));
     }
 
     private void mockMvcExecution(ThrowingRunnable runnable) {
@@ -522,7 +541,7 @@ class ProofLedgerIntegrationTest {
     }
 
     private long createAccount(String name, String currency, long opening) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/accounts")
+        MvcResult result = perform(post("/api/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"" + name + "\",\"currency\":\"" + currency
                                 + "\",\"openingBalanceMinor\":" + opening + "}"))
@@ -532,7 +551,7 @@ class ProofLedgerIntegrationTest {
     }
 
     private long balanceOf(long accountId) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/accounts")).andExpect(status().isOk()).andReturn();
+        MvcResult result = perform(get("/api/accounts")).andExpect(status().isOk()).andReturn();
         List<Number> balances = JsonPath.read(result.getResponse().getContentAsString(),
                 "$[?(@.id == " + accountId + ")].balanceMinor");
         assertEquals(1, balances.size());
@@ -540,7 +559,7 @@ class ProofLedgerIntegrationTest {
     }
 
     private long transferCount() throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/transfers")).andExpect(status().isOk()).andReturn();
+        MvcResult result = perform(get("/api/transfers")).andExpect(status().isOk()).andReturn();
         List<?> list = JsonPath.read(result.getResponse().getContentAsString(), "$");
         return list.size();
     }
