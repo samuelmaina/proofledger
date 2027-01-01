@@ -7,7 +7,8 @@ review, and QA. Reviewed against `docs/brief.md`, `docs/contracts/api.md`,
 
 ## Verdict
 
-**REQUEST CHANGES** (one blocking finding).
+**APPROVE WITH COMMENTS**. The previous blocking finding F-1 is fixed and
+covered by a regression test; remaining items are non-blocking suggestions.
 
 ## Blocking findings
 
@@ -35,6 +36,19 @@ Required fix: after a successful response, the key used for that attempt must
 not be reused for the next attempt. A retry after a network error must still
 reuse the key. Add a failing test first that proves the post-success repeat gets
 a new key.
+
+### Re-review: F-1 resolved
+
+- Commit `6bc2c2a` on `agent/frontend-engineer/idempotency-reset` (merged into
+  `main`) adds `IdempotencyKeyStore.complete()` and calls it after a successful
+  transfer response in `App.tsx`. The key is not cleared on a network error, so
+  retry reuse is preserved.
+- Tests added: `transfer.test.ts` `does not reuse a key after a successful
+  attempt`, and an App submit-flow test that posts the same transfer twice and
+  asserts two different `Idempotency-Key` headers.
+- Verified: first run failed (`store.complete is not a function`); after the fix
+  `npx vitest run` passed 3 files, 11 tests, and `npm run build` passed.
+- No other blocking findings.
 
 ## Non-blocking suggestions
 
