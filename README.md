@@ -40,18 +40,18 @@ Admin dashboard:
 
 This repository shows a small software team working through roles:
 
-| Role | Owns |
-|---|---|
-| Delivery Lead | Plan, integration, merge decisions |
-| Requirements Analyst | `docs/requirements.md` |
-| Solution Architect | `docs/design.md`, `docs/adr/` |
-| Proof Engineer | `LedgerLaws.java`, `docs/proofs.md` |
-| Backend Engineer | `ledger-domain/`, `app/` |
-| Frontend Engineer | `frontend/` |
-| QA Engineer | `tests/`, `docs/test-plan.md` |
-| Security and Compliance Reviewer | `docs/risk-review.md`, `SECURITY.md` |
-| Platform Engineer | Build files, scripts, CI, runbook |
-| Code Reviewer | `docs/reviews/` |
+| Role | Owns | Description |
+|---|---|---|
+| Delivery Lead | Plan, integration, merge decisions | Coordinates the team, plans work, and merges approved changes. |
+| Requirements Analyst | `docs/requirements.md` | Turns the product brief into clear requirements and acceptance criteria. |
+| Solution Architect | `docs/design.md`, `docs/adr/` | Designs modules, data model, and architecture decisions. |
+| Proof Engineer | `LedgerLaws.java`, `docs/proofs.md` | Writes and checks JML contracts for core balance math. |
+| Backend Engineer | `ledger-domain/`, `app/` | Builds ledger rules, REST API, database, and transactions. |
+| Frontend Engineer | `frontend/` | Builds the React client and user interface. |
+| QA Engineer | `tests/`, `docs/test-plan.md` | Writes and runs acceptance and traceability tests. |
+| Security and Compliance Reviewer | `docs/risk-review.md`, `SECURITY.md` | Reviews risks, security gaps, and claim accuracy. |
+| Platform Engineer | Build files, scripts, CI, runbook | Maintains build, CI, scripts, and runbook. |
+| Code Reviewer | `docs/reviews/` | Reviews code independently and records findings. |
 
 Each role works in its own Git worktree and branch. One writer owns each path.
 Work reaches `main` only after QA and Code Reviewer approval. Every handoff

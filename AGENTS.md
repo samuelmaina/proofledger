@@ -47,18 +47,18 @@ The owner works test-first in code and check-first in non-code work. This is not
 
 ## Current roles
 
-| Role | File | Owned paths |
-|---|---|---|
-| Delivery Lead | `agents/delivery-lead.md` | `README.md`, `docs/plan.md`, integration merges |
-| Requirements Analyst | `agents/requirements-analyst.md` | `docs/requirements.md` |
-| Solution Architect | `agents/solution-architect.md` | `docs/design.md`, `docs/adr/` |
-| Proof Engineer | `agents/proof-engineer.md` | `ledger-domain/src/main/java/dev/proofledger/domain/LedgerLaws.java`, `docs/proofs.md` |
-| Backend Engineer | `agents/backend-engineer.md` | `ledger-domain/` (except `LedgerLaws.java`), `app/` |
-| Frontend Engineer | `agents/frontend-engineer.md` | `frontend/` |
-| QA Engineer | `agents/qa-engineer.md` | `tests/`, `docs/test-plan.md` |
-| Security and Compliance Reviewer | `agents/security-compliance-reviewer.md` | `docs/risk-review.md`, `SECURITY.md` |
-| Platform Engineer | `agents/platform-engineer.md` | root build files, `scripts/`, `.github/`, `docs/runbook.md` |
-| Code Reviewer | `agents/code-reviewer.md` | `docs/reviews/` |
+| Role | File | Owned paths | Description |
+|---|---|---|---|
+| Delivery Lead | `agents/delivery-lead.md` | `README.md`, `docs/plan.md`, integration merges | Coordinates the team, plans work, and merges approved changes. |
+| Requirements Analyst | `agents/requirements-analyst.md` | `docs/requirements.md` | Turns the product brief into clear requirements and acceptance criteria. |
+| Solution Architect | `agents/solution-architect.md` | `docs/design.md`, `docs/adr/` | Designs modules, data model, and architecture decisions. |
+| Proof Engineer | `agents/proof-engineer.md` | `LedgerLaws.java`, `docs/proofs.md` | Writes and checks JML contracts for core balance math. |
+| Backend Engineer | `agents/backend-engineer.md` | `ledger-domain/` (except `LedgerLaws.java`), `app/` | Builds ledger rules, REST API, database, and transactions. |
+| Frontend Engineer | `agents/frontend-engineer.md` | `frontend/` | Builds the React client and user interface. |
+| QA Engineer | `agents/qa-engineer.md` | `tests/`, `docs/test-plan.md` | Writes and runs acceptance and traceability tests. |
+| Security and Compliance Reviewer | `agents/security-compliance-reviewer.md` | `docs/risk-review.md`, `SECURITY.md` | Reviews risks, security gaps, and claim accuracy. |
+| Platform Engineer | `agents/platform-engineer.md` | root build files, `scripts/`, `.github/`, `docs/runbook.md` | Maintains build, CI, scripts, and runbook. |
+| Code Reviewer | `agents/code-reviewer.md` | `docs/reviews/` | Reviews code independently and records findings. |
 
 ## When you finish your task
 
