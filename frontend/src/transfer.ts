@@ -47,4 +47,10 @@ export class IdempotencyKeyStore {
     }
     return this.key;
   }
+
+  /** Mark the current attempt as finished so the next attempt gets a new key. */
+  complete(): void {
+    this.signature = null;
+    this.key = null;
+  }
 }

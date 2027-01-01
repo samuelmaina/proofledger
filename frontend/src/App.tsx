@@ -120,6 +120,8 @@ export default function App() {
     setSubmitting(true);
     try {
       const transfer = await api.createTransfer(key, request);
+      // The attempt finished; the next submit is a new attempt and needs a new key.
+      keyStore.current.complete();
       if (transfer.replayed) {
         replayedIds.current.add(transfer.id);
         setNotice(`Replayed transfer #${transfer.id}. It was already recorded, so no new entries were added.`);
