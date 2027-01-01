@@ -73,7 +73,18 @@ connects to `jdbc:postgresql://127.0.0.1:5432/proofledger` as `proofledger` with
 password by default. To use another database, set `PROOFLEDGER_DB_URL`,
 `PROOFLEDGER_DB_USER`, and `PROOFLEDGER_DB_PASSWORD`.
 
-Open `http://127.0.0.1:8080/`.
+Open `http://127.0.0.1:8080/` for the ledger client, or
+`http://127.0.0.1:8080/admin` for the read-only admin panel.
+
+Check that the packaged app serves the admin route:
+
+```bash
+curl -s http://127.0.0.1:8080/admin | grep -q "<title>ProofLedger</title>" && echo ADMIN_OK
+```
+
+Expected result: `ADMIN_OK`. The admin panel is read-only and has no login in this
+version. It uses existing GET endpoints only. It is for local operator inspection
+on localhost; add authentication and authorization before any shared deployment.
 
 ## Run Java tests against PostgreSQL
 
@@ -141,3 +152,5 @@ psql -d proofledger -c "drop schema public cascade; create schema public authori
   The local PostgreSQL demo role owns the database and has full rights; production
   needs a restricted database role with only INSERT/SELECT on ledger tables.
 - The browser was not tested in a real browser here; client tests run in jsdom.
+- The `/admin` panel has no login and exposes ledger data on localhost only. It is
+  read-only and adds no update or delete paths.
