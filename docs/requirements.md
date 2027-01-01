@@ -9,7 +9,7 @@ Owner: Requirements Analyst. Source: `docs/brief.md` and `docs/contracts/api.md`
 | Demo user | Create test-money accounts in enabled currencies and transfer money within one currency. |
 | Demo user | See that balances and per-currency totals stay correct after each transfer. |
 | Reviewer or learner | Inspect transfer verification from the append-only ledger, the OpenJML code-correctness proof, and their limits. |
-| Operator | Run the app locally, check integrity, and trust that retries never post twice. |
+| Operator | Run the app locally, check integrity, inspect ledger records in a read-only admin panel, and trust that retries never post twice. |
 
 ## 2. Scope
 
@@ -22,6 +22,7 @@ In scope:
 - Strict idempotency and single-transaction atomicity for transfers.
 - REST API with ProblemDetail errors, integrity reconciliation per currency.
 - React + TypeScript + Vite web client served by Spring Boot.
+- Read-only admin panel at `/admin` for local operator inspection.
 
 Out of scope:
 - Real money, banks, payment rails, customer data, production deployment.
@@ -278,6 +279,32 @@ Acceptance criteria:
   proof endpoint.
 - Given server text is displayed, then it is rendered as text nodes, not raw HTML.
 
+### FR-16 Web client: read-only admin panel
+The React client serves a read-only admin panel at `/admin` for local operator
+inspection. It uses only existing read endpoints. It has no update, delete, or
+proof controls, and no login in the first version.
+
+Acceptance criteria:
+- Given the built app is running, when `GET /admin` is called, then `200` returns
+  the built client HTML shell, and the admin panel renders.
+- Given accounts, transfers, and enabled currencies exist, when the admin panel
+  loads, then it shows the integrity status and problems, totals per currency
+  (never combined), the default currency and enabled currencies with
+  `decimals: 2`, full account records (id, name, currency, opening balance,
+  balance, version, creation time), and full transfer entries (DEBIT and CREDIT
+  postings).
+- Given integrity is `ok: false`, then the admin panel shows a clear failure
+  state and renders each problem as text.
+- Given the admin panel is open, then every API request is a read-only `GET` to
+  the existing API; it has no form and no button that changes data, creates
+  accounts or transfers, updates or deletes ledger rows, or calls a proof
+  endpoint.
+- Given the main ledger page, then it has a link to `/admin`; given the admin
+  panel, then it has a link back to `/` and shows the "Test money only" label and
+  a local read-only notice.
+- Given the admin panel, then tables have captions and headers, controls are
+  keyboard usable, and the layout works from 360 px upward.
+
 ## 5. Non-functional requirements
 
 | ID | Requirement |
@@ -314,6 +341,7 @@ QA fills the test IDs and results later.
 | FR-13 | TBD | TBD |
 | FR-14 | TBD | TBD |
 | FR-15 | TBD | TBD |
+| FR-16 | TBD | TBD |
 
 ## 7. Open questions and proposed defaults
 
