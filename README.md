@@ -1,112 +1,160 @@
 # ProofLedger
 
-### A fintech ledger that proves its own math.
+### A test-money fintech ledger that proves its own math, built with agentic software engineering.
 
-[![Status](https://img.shields.io/badge/status-v0.2.0%20(local%20demo)-16a34a)](docs/plan.md)
+[![Status](https://img.shields.io/badge/status-v0.2.0%20local%20demo-16a34a)](docs/plan.md)
 
-ProofLedger is a small multi-currency fintech ledger. Its first goal is
-correctness: safe retries, idempotent transfers, and an append-only ledger. Core
-balance rules carry Java Modeling Language (JML) contracts. OpenJML checks those
-contracts to prove code correctness. Proofs apply to the code, not to each
-transaction.
+ProofLedger is a small multi-currency ledger for test money. It is also a working
+example of agentic software engineering: a human owner set the goal, and a set of
+specialist agents delivered requirements, design, proof, backend, frontend,
+platform, QA, security, and code review work.
 
-**Status: v0.2.0 (local test-money demo).** Requirements, design, backend, React
-client, platform build, security review, QA acceptance tests, and code review are
-complete on `release/v0.2.0`. The app now has local JWT authentication and role
-authorization. The admin panel is at `/admin` and requires an ADMIN account. ADMIN users can also create local users from the panel. Checks run and recorded:
+The app keeps core balance rules in plain Java with JML contracts. OpenJML checks
+those contracts. Each transaction is verified from an append-only ledger and
+per-currency reconciliation. There is no per-transaction proof certificate.
 
-- `mvn -B verify` builds the ledger domain, frontend, and app; all Java tests pass
-  (11 domain tests and 43 app tests).
-- `npm test` in `frontend/` passes 25 Vitest tests; `npm run build` succeeds.
-- `tests/run-acceptance.sh` covers the default, extra-currency, and invalid-config
-  cases with JWT login and role checks.
-- `scripts/verify-openjml.sh` with OpenJML 21.0.30 exits 0 on `LedgerLaws`.
-- Code review verdict: APPROVE WITH COMMENTS. See `docs/test-plan.md`,
-  `docs/proofs.md`, `docs/reviews/admin-panel-review.md`, and
-  `docs/reviews/auth-ui-review.md`.
+## Screenshots
 
-Local demo accounts: `admin` / `proofledger-admin` (ADMIN) and
-`demo` / `proofledger-demo` (USER). Replace these and the JWT secret
-(`PROOFLEDGER_JWT_SECRET`, at least 32 bytes) before any shared use. The admin
-panel is read-only and uses GET endpoints only.
+Ledger view:
 
-## The idea
+![ProofLedger ledger view](docs/images/proofledger-ledger.png)
 
-A transfer adds money to one account and removes the same amount from another
-account in the same currency.
+Admin view:
 
-```text
-total_after = ((total_before + amount) + -amount)
-            = (total_before + (amount + -amount))
-            = (total_before + 0)
-            = total_before
+![ProofLedger admin view](docs/images/proofledger-admin.png)
+
+## What it does
+
+- Creates accounts in enabled 2-decimal currencies. `KES` is the default and
+  `USD` is also enabled. Other valid ISO 4217 2-decimal codes can be enabled.
+- Transfers money between two accounts in the same currency.
+- Rejects cross-currency transfers, overdrafts, and balance-limit breaches.
+- Requires an `Idempotency-Key` on each transfer. Replay returns the original
+  transfer. Conflicting reuse returns `409`.
+- Derives every balance from opening balance plus append-only ledger entries.
+- Reconciles each currency on every read.
+- Provides a React web client with login, themes, and a read-only admin panel.
+- Lets an `ADMIN` create local users from the admin panel.
+
+## Agentic software engineering showcase
+
+This repository shows a small software team working through roles:
+
+| Role | Owns |
+|---|---|
+| Delivery Lead | Plan, integration, merge decisions |
+| Requirements Analyst | `docs/requirements.md` |
+| Solution Architect | `docs/design.md`, `docs/adr/` |
+| Proof Engineer | `LedgerLaws.java`, `docs/proofs.md` |
+| Backend Engineer | `ledger-domain/`, `app/` |
+| Frontend Engineer | `frontend/` |
+| QA Engineer | `tests/`, `docs/test-plan.md` |
+| Security and Compliance Reviewer | `docs/risk-review.md`, `SECURITY.md` |
+| Platform Engineer | Build files, scripts, CI, runbook |
+| Code Reviewer | `docs/reviews/` |
+
+Each role works in its own Git worktree and branch. One writer owns each path.
+Work reaches `main` only after QA and Code Reviewer approval. Every handoff
+names the first failing check and the passing check.
+
+Key practices shown:
+
+- Test-first work for code and non-code tasks.
+- Role boundaries and written proposals for shared changes.
+- JML contracts and OpenJML code-correctness checks.
+- Append-only ledger rules in code, SQL constraints, and tests.
+- Integration review, security review, and QA traceability.
+- CI build, frontend build, acceptance tests, and proof checks.
+
+## Software engineering principles
+
+- Money is an integer number of minor units. No floating point is used for
+  money.
+- Each account has one currency. Transfers are allowed only between accounts
+  with the same currency.
+- For each currency, total balances equal total opening balances.
+- Transfers and ledger entries are append-only. There are no update or delete
+  paths.
+- Each account balance is derived from its opening balance plus postings.
+- A credit never makes its account balance negative.
+- Every posted transfer has debit total equal to credit total.
+- Totals in different currencies are never added or compared.
+- Core balance arithmetic lives in `LedgerLaws` with no framework or currency
+  logic. OpenJML checks its JML contracts.
+- Production rules live in code, not only in documents. Each rule has tests.
+
+## Technology
+
+- Java 21
+- Spring Boot 3.5.16 REST API
+- JDBC with PostgreSQL for local runs and H2 for tests
+- Maven multi-module build
+- React 18, TypeScript, Vite, Tailwind CSS v4
+- JUnit 5, Vitest, React Testing Library
+- JML and OpenJML 21.0.30
+- GitHub Actions CI
+
+## Run locally
+
+Prerequisites: JDK 21, Maven 3.9+, Node 22, npm, PostgreSQL 14+.
+
+Create the local database once:
+
+```bash
+psql -d postgres -tAc "select 1 from pg_roles where rolname='proofledger'" | grep -q 1 \
+  || psql -d postgres -c "create role proofledger login"
+psql -d postgres -tAc "select 1 from pg_database where datname='proofledger'" | grep -q 1 \
+  || createdb -O proofledger proofledger
+psql -d proofledger -c "alter schema public owner to proofledger"
 ```
 
-Money is stored as whole minor units. Every enabled currency has exactly 2
-decimal places, so 1 major unit equals 100 minor units. For example, `2.25` is
-stored and computed as `225` minor units. All arithmetic uses exact integers,
-never floating point.
+Build and start:
 
-The proof checks the code itself. JML contracts state the balance rules, and
-OpenJML checks them. There is no proof certificate for each transaction.
-Transfers and ledger entries are append-only, balances come from opening
-balances plus entries, and the integrity check reconciles each currency.
+```bash
+mvn -B verify
+java -jar app/target/app-0.2.0-SNAPSHOT.jar
+```
 
-OpenJML proves only the contracts written in code. Database rules, HTTP input,
-concurrency, and idempotency have their own code guards and tests.
+Open `http://127.0.0.1:8080/` for the ledger client. Open
+`http://127.0.0.1:8080/admin` for the admin panel.
 
-## Correctness first
+Bootstrap accounts:
 
-Correctness is the main goal. Every rule has a test. No test or proof check is
-weakened to make another pass. Idempotency is a core correctness rule:
+- `admin` / `proofledger-admin` (ADMIN)
+- `demo` / `proofledger-demo` (USER)
 
-- Every transfer requires an `Idempotency-Key`.
-- The same key with the same request returns the original transfer and never
-  posts twice.
-- The same key with a different request is rejected.
-- A retry after a timeout or crash cannot double-post. The key check, both
-  account locks, new ledger entries, and the transfer row work in one
-  transaction.
-- Ledger entries are append-only. The code has no update or delete path for
-  them. Each account balance is its opening balance plus its ledger entries.
+Replace these and set `PROOFLEDGER_JWT_SECRET` to at least 32 bytes before any
+shared use.
 
-## Planned stack
+For frontend development:
 
-- **Language:** Java 21
-- **Backend:** REST API with Spring Boot 3.5, JDBC, and PostgreSQL (in-memory H2 for tests); append-only ledger
-- **Correctness:** JML contracts in ledger code, checked with OpenJML 21.0.30
-- **Frontend:** React and TypeScript, built with Vite; Spring Boot serves it
-- **Tests:** JUnit 5 and HTTP tests; Vitest and React Testing Library
-- **Money:** integer minor units only, exactly 2 decimal places for every
-  currency. `KES` is default (shown as `KSh`); `USD` (`$`) is also enabled.
-  Other 2-decimal ISO 4217 currencies can be enabled. No floating point.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-## Planned rules
+The Vite dev server on port 5173 proxies `/api` to Spring Boot on port 8080.
 
-- Each account has one currency. Totals in different currencies are never added.
-- For each currency, total balances equal total opening balances.
-- Transfers happen only between accounts with the same currency. No FX.
-- Each transfer has two ledger entries in one currency for the same amount: one
-  debit to the destination and one credit to the source. A transfer never makes
-  an account balance negative.
-- A transfer stores its transfer row and ledger entries together, or not at all.
+## Checks
 
-The API shapes are in [docs/contracts/api.md](docs/contracts/api.md).
+```bash
+mvn -B verify
+cd frontend && npm test
+tests/run-acceptance.sh
+OPENJML_HOME=.tools/openjml scripts/verify-openjml.sh
+```
 
-## How the team works
-
-The Delivery Lead coordinates roles for requirements, design, proof, backend,
-frontend, platform, QA, security, and code review. Each role owns fixed paths in
-[agents/](agents/). Work is test-first and reaches `main` after review. Rules are
-in [AGENTS.md](AGENTS.md); workflow is in [docs/workflow.md](docs/workflow.md).
+Recorded results: 11 domain tests, 43 app tests, 25 frontend tests, 14 + 1
+acceptance checks, and OpenJML exit 0.
 
 ## Scope and limits
 
-This is a **test-money demo** for learning and review. It is not ready for real
-money. It will not connect to banks or payment rails, do foreign exchange, hold
-customer data, or claim regulatory approval. A checked contract shows that the
-stated arithmetic holds for all allowed inputs. It does not make the whole
-system secure, solvent, or compliant. Full scope: [docs/brief.md](docs/brief.md).
+This is a test-money demo. It is not ready for real money. It does not connect
+to banks or payment rails, do foreign exchange, hold customer data, or claim
+regulatory approval. OpenJML proves only the contracts written on `LedgerLaws`
+over integer minor units. It does not prove SQL, HTTP, concurrency,
+idempotency, security, or the React client.
 
 ## About
 
