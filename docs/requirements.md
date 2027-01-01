@@ -6,8 +6,9 @@ Owner: Requirements Analyst. Source: `docs/brief.md` and `docs/contracts/api.md`
 
 | User | Goal |
 |---|---|
-| Demo user | Create test-money accounts in enabled currencies and transfer money within one currency. |
+| Demo user | Sign in to create test-money accounts in enabled currencies and transfer money within one currency. |
 | Demo user | See that balances and per-currency totals stay correct after each transfer. |
+| Admin user | Sign in, inspect the read-only admin panel, and list or create local users. |
 | Reviewer or learner | Inspect transfer verification from the append-only ledger, the OpenJML code-correctness proof, and their limits. |
 | Operator | Run the app locally, check integrity, inspect ledger records in a read-only admin panel, and trust that retries never post twice. |
 
@@ -21,13 +22,17 @@ In scope:
   Proofs apply to the code, not to each transaction; no proof certificate.
 - Strict idempotency and single-transaction atomicity for transfers.
 - REST API with ProblemDetail errors, integrity reconciliation per currency.
-- React + TypeScript + Vite web client served by Spring Boot.
-- Read-only admin panel at `/admin` for local operator inspection.
+- React + TypeScript + Vite web client with Tailwind CSS, served by Spring Boot.
+- Read-only admin panel at `/admin` for operator inspection, gated to the `ADMIN` role.
+- Local test-user accounts, password login, bearer session tokens, and `ADMIN`/`USER` roles.
+- Light and dark themes, accent themes, motion, and a responsive layout.
+- Versioned release `v0.2.0`.
 
 Out of scope:
 - Real money, banks, payment rails, customer data, production deployment.
 - Foreign exchange, currency conversion, currencies with decimals other than 2.
-- User accounts, login, roles, loans, interest, regulatory approval.
+- External identity providers, OAuth, multi-factor login, password reset by email,
+  self-service sign-up, per-user data ownership, loans, interest, regulatory approval.
 
 ## 3. Conventions
 
@@ -281,8 +286,9 @@ Acceptance criteria:
 
 ### FR-16 Web client: read-only admin panel
 The React client serves a read-only admin panel at `/admin` for local operator
-inspection. It uses only existing read endpoints. It has no update, delete, or
-proof controls, and no login in the first version.
+inspection. It uses only existing read endpoints plus the admin-only user list.
+It has no update, delete, or proof controls. Only a signed-in `ADMIN` user can
+open it; a `USER` sees a clear forbidden message.
 
 Acceptance criteria:
 - Given the built app is running, when `GET /admin` is called, then `200` returns
@@ -299,11 +305,74 @@ Acceptance criteria:
   the existing API; it has no form and no button that changes data, creates
   accounts or transfers, updates or deletes ledger rows, or calls a proof
   endpoint.
-- Given the main ledger page, then it has a link to `/admin`; given the admin
-  panel, then it has a link back to `/` and shows the "Test money only" label and
-  a local read-only notice.
+- Given the main ledger page for an `ADMIN` user, then it has a link to
+  `/admin`; given a `USER`, then it does not show the admin link. Given the admin
+  panel, then it has a link back to `/`, the signed-in user, a logout control,
+  the "Test money only" label, and a local read-only notice.
 - Given the admin panel, then tables have captions and headers, controls are
   keyboard usable, and the layout works from 360 px upward.
+- Given the `ADMIN` user, then the panel lists local users without password data.
+
+### FR-17 Local authentication
+The system checks a username and password for a local test user and starts a
+short-lived bearer session token.
+
+Acceptance criteria:
+- Given a valid bootstrap `ADMIN` username and password, when
+  `POST /api/auth/login` is called, then `200` returns a bearer `token`, `tokenType`,
+  `expiresAt`, and the user (`id`, `username`, `role`, `enabled`, `createdAt`) with
+  no password or hash field.
+- Given a wrong password or unknown username, then `401` returns a generic
+  ProblemDetail "invalid username or password" and no token; the response does not
+  reveal which field failed.
+- Given a missing or invalid username or password field, then `400` returns a
+  ProblemDetail.
+- Given a valid token, when `GET /api/auth/me` is called with
+  `Authorization: Bearer <token>`, then `200` returns the user.
+- Given a valid token, when `POST /api/auth/logout` is called, then `204` is
+  returned and the token cannot be used again (`401` on later calls).
+- Given an expired, unknown, or malformed token, then `401` returns a ProblemDetail
+  and `WWW-Authenticate: Bearer`.
+- Passwords are stored only as salted PBKDF2 hashes. Session tokens are random
+  and stored only as SHA-256 hashes. Bootstrap users come from configuration and
+  environment variables, never hard-coded secrets.
+
+### FR-18 Authorization by role
+All ledger API endpoints require authentication. The `ADMIN` role has extra user
+management access. A signed-in `USER` cannot call admin endpoints.
+
+Acceptance criteria:
+- Given no `Authorization` header, when any `/api` endpoint other than
+  `POST /api/auth/login` is called, then `401` returns a ProblemDetail and no
+  ledger data.
+- Given a valid `USER` token, then currencies, accounts, transfers, and integrity
+  endpoints return their normal responses.
+- Given a valid `USER` token, when `GET /api/admin/users` or
+  `POST /api/admin/users` is called, then `403` returns a ProblemDetail.
+- Given a valid `ADMIN` token, then `GET /api/admin/users` returns users ordered by
+  id without password hashes, and `POST /api/admin/users` creates a user with a
+  valid username, a password of 12 to 128 characters, and role `ADMIN` or `USER`.
+- Given a duplicate username, then `409` returns a ProblemDetail. Given an invalid
+  username, password, or role, then `400` returns a ProblemDetail.
+- Client-side, `/admin` is shown only to an `ADMIN`; a `USER` gets a forbidden
+  view and no admin link. The server still enforces every API rule.
+
+### FR-19 Modern, themed, responsive UI
+The web client uses Tailwind CSS and provides a modern look with themes,
+controlled animations, and a responsive layout.
+
+Acceptance criteria:
+- The header, login screen, ledger, and admin panel share one visual system built
+  with Tailwind CSS utility classes and theme tokens.
+- The user can switch between light and dark themes and between at least three
+  accent themes. The choice is saved in the browser.
+- Cards and controls have subtle motion (entry, hover, press, status changes).
+  Motion is reduced or removed when the user prefers reduced motion.
+- Layout works from 360 px upward with no horizontal page overflow; tables scroll
+  inside their card. Controls keep visible focus and accessible labels.
+- The signed-in username, role, logout action, theme controls, and app version
+  `v0.2.0` are visible where useful, and the "Test money only" label is always
+  shown.
 
 ## 5. Non-functional requirements
 
@@ -313,9 +382,9 @@ Acceptance criteria:
 | NFR-02 | Idempotency: every transfer requires a key; replay returns the original transfer without double posting; conflicting reuse is `409`; concurrent retries cannot double-post. |
 | NFR-03 | Money precision: integer minor units only, exact 2 decimal places per currency, no floating point in Java or TypeScript money handling. |
 | NFR-04 | Boundaries: LedgerLaws is plain Java with JML and has no Spring, JDBC, JSON, web, or currency logic; ledger domain has no Spring, JDBC, JSON, or HTTP; frontend talks only to HTTP. |
-| NFR-05 | Build: Java 21, Maven multi-module build, Spring Boot 3.5 on a REST API, React + TypeScript + Vite built with Node 22, H2 file DB for local use and in-memory DB for tests. |
-| NFR-06 | Security: test money only, no secrets, no external calls or CDNs at run time, bind to localhost by default, validate input, no stack traces in API errors, safe React text rendering. |
-| NFR-07 | Usability and accessibility: clear labels, keyboard-friendly controls, visible focus, high contrast, layout works from 360 px upward, test-money label shown. |
+| NFR-05 | Build: Java 21, Maven multi-module build, Spring Boot 3.5 on a REST API, React + TypeScript + Vite + Tailwind CSS built with Node 22, H2 for tests and PostgreSQL for local run. App version `0.2.0`. |
+| NFR-06 | Security: test money only, no external calls or CDNs at run time, bind to localhost by default, validate input, no stack traces in API errors, safe React text rendering, hashed passwords and session tokens, bearer auth on all `/api` routes except login, role checks for admin routes, security response headers. Bootstrap credentials must be changed or supplied by environment before shared use. |
+| NFR-07 | Usability and accessibility: clear labels, keyboard-friendly controls, visible focus, high contrast in light and dark themes, layout works from 360 px upward, test-money label shown, reduced-motion support. |
 | NFR-08 | Operability: repeatable local run and test commands documented in the runbook, simple reset of demo data, OpenJML check script for LedgerLaws with recorded results. |
 | NFR-09 | Performance: local demo responds within 1 second for normal operations on a small ledger (up to 1,000 accounts and 10,000 transfers). |
 | NFR-10 | Honest claims: UI and docs state that OpenJML checks only the stated code contracts and does not prove SQL, HTTP, concurrency, idempotency, security, or compliance. Transactions are verified from the append-only ledger. |
@@ -342,6 +411,9 @@ QA fills the test IDs and results later.
 | FR-14 | TBD | TBD |
 | FR-15 | TBD | TBD |
 | FR-16 | TBD | TBD |
+| FR-17 | TBD | TBD |
+| FR-18 | TBD | TBD |
+| FR-19 | TBD | TBD |
 
 ## 7. Open questions and proposed defaults
 
