@@ -66,10 +66,44 @@ Key practices shown:
 - Integration review, security review, and QA traceability.
 - CI build, frontend build, acceptance tests, and proof checks.
 
+## Engineering practices
+
+- Domain-first design: balance rules live in `ledger-domain`, which has no
+  Spring, JDBC, JSON, or HTTP imports. Proof: `ledger-domain/pom.xml` and
+  `LedgerLaws.java`.
+- Modular monolith: the backend is one deployable unit with clear module
+  boundaries and an ADR. Proof: `docs/adr/0001-modular-monolith.md`.
+- Append-only data: transfers and ledger entries are insert-only, with database
+  constraints. Proof: `app/src/main/resources/schema.sql` and the repository
+  classes.
+- Money safety: money is stored and calculated as integer minor units. Proof:
+  `LedgerLaws.java` uses `long` and `frontend/src/money.test.ts`.
+- Currency safety: each account has one currency, and cross-currency transfers
+  are rejected by service code and database constraints. Proof:
+  `LedgerService` and `ProofLedgerIntegrationTest`.
+- Idempotent writes: every transfer needs an `Idempotency-Key`; replay returns
+  the original transfer and conflicting reuse returns `409`. Proof:
+  `TransferController`, `TransferRepository`, and `tests/acceptance.py`.
+- Transaction safety: a transfer and its two ledger entries are saved in one
+  transaction, or rolled back together. Proof: `@Transactional` in
+  `LedgerService` and `TransferConcurrencyAndRollbackTest`.
+- Concurrency safety: accounts are locked in a fixed order before posting.
+  Proof: `TransferConcurrencyAndRollbackTest`.
+- Security by default: JWT signing requires at least 32 bytes, passwords use
+  BCrypt, admin routes require the `ADMIN` role, and errors use ProblemDetail.
+  Proof: `AuthConfig`, `AuthService`, `AuthFilter`, and `SECURITY.md`.
+- API versioning: all API routes use `/api/v1`, while the SPA and admin routes
+  stay at the root path. Proof: controller mappings and `AuthFilter`.
+- Frontend quality: typed API calls, a reusable idempotency-key store, theme
+  persistence, and component tests. Proof: `frontend/src/api.ts`,
+  `frontend/src/transfer.ts`, and `frontend/src/*.test.tsx`.
+- Continuous integration: Maven, frontend tests, acceptance tests, and OpenJML
+  run in GitHub Actions. Proof: `.github/workflows/ci.yml`.
+
 ## Software engineering principles
 
 - Money is an integer number of minor units. No floating point is used for
-  money. Proof: `ledger-domain/.../LedgerLaws.java` uses `long` minor units and
+  money. Proof: `LedgerLaws.java` uses `long` minor units and
   `frontend/src/money.test.ts` checks 2-decimal formatting.
 - Each account has one currency. Transfers are allowed only between accounts
   with the same currency. Proof: `LedgerService` rejects different currencies
@@ -77,37 +111,39 @@ Key practices shown:
 - For each currency, total balances equal total opening balances. Proof:
   `LedgerService` reconciliation and `IntegrityResponse` per currency.
 - Transfers and ledger entries are append-only. There are no update or delete
-  paths. Proof: `app/src/main/resources/schema.sql` constraints and repository
-  code with insert-only methods.
+  paths. Proof: `schema.sql` constraints and insert-only repository methods.
 - Each account balance is derived from its opening balance plus postings. Proof:
   `LedgerService` derives balances from `account` and `ledger_entry`.
 - A credit never makes its account balance negative. Proof: `LedgerLaws.credit`
-  and `InsufficientFundsException` path.
+  and the `InsufficientFundsException` path.
 - Every posted transfer has debit total equal to credit total. Proof:
   `LedgerService` posts one debit and one credit for each transfer.
-- Totals in different currencies are never added or compared. Proof: per-currency
-  totals in `IntegrityResponse` and `App.tsx` rendering.
+- Totals in different currencies are never added or compared. Proof:
+  per-currency totals in `IntegrityResponse` and `App.tsx`.
 - Core balance arithmetic lives in `LedgerLaws` with no framework or currency
   logic. OpenJML checks its JML contracts. Proof: `scripts/verify-openjml.sh`.
+- Production rules live in code, not only in documents. Each rule has tests.
+  Proof: `app/src/test`, `frontend/src/*.test.tsx`, and `tests/acceptance.py`.
 
 ### Mathematical proof for JML and OpenJML
 
+OpenJML verifies the contracts for every input that satisfies the preconditions.
 Let `b` be a balance and `a` be an amount, both in minor units.
 
 - Debit: `debit(b, a) = b + a`
-  - requires: `0 <= b <= MAX_BALANCE`, `0 < a <= MAX_AMOUNT`, `b + a <= MAX_BALANCE`
-  - ensures: result equals `b + a` and stays within `[0, MAX_BALANCE]`
+  - requires: `0 <= b <= MAX_BALANCE`, `0 < a <= MAX_AMOUNT`,
+    `b + a <= MAX_BALANCE`
+  - ensures: the result equals `b + a` and stays in `[0, MAX_BALANCE]`
 - Credit: `credit(b, a) = b - a`
   - requires: `0 <= b <= MAX_BALANCE`, `0 < a <= MAX_AMOUNT`, `b >= a`
-  - ensures: result equals `b - a` and stays `>= 0`
+  - ensures: the result equals `b - a` and stays `>= 0`
 - Conservation: `credit(s, a) + debit(t, a) = s + t`
-  - requires: balances and limits as above, and `s >= a`, `t + a <= MAX_BALANCE`
+  - requires: the balances and limits above, plus `s >= a` and
+    `t + a <= MAX_BALANCE`
   - ensures: the combined total before and after the transfer is equal
 
 OpenJML checks these exact preconditions and postconditions against the Java
 implementation in `LedgerLaws.java`.
-- Production rules live in code, not only in documents. Each rule has tests.
-  Proof: `app/src/test`, `frontend/src/*.test.tsx`, and `tests/acceptance.py`.
 
 ### SOLID and TDD evidence
 
@@ -117,10 +153,11 @@ implementation in `LedgerLaws.java`.
   (`proofledger.enabled-currencies`) without code changes.
 - Dependency inversion: Spring injects services and controllers; the React API
   client centralizes HTTP calls in `frontend/src/api.ts`.
-- Test-driven development: tests exist beside the code they check, including
-  `LedgerLaws` OpenJML checks, `CurrencyCatalogTest`, `ProofLedgerIntegrationTest`,
-  `AuthIntegrationTest`, `TransferConcurrencyAndRollbackTest`, `money.test.ts`,
-  `App.test.tsx`, `Theme.test.tsx`, and `tests/acceptance.py`.
+- Test-driven development: tests live beside the code they check, including
+  `LedgerLaws` OpenJML checks, `CurrencyCatalogTest`,
+  `ProofLedgerIntegrationTest`, `AuthIntegrationTest`,
+  `TransferConcurrencyAndRollbackTest`, `money.test.ts`, `App.test.tsx`,
+  `Theme.test.tsx`, and `tests/acceptance.py`.
 
 ## Technology
 
@@ -197,7 +234,7 @@ idempotency, security, or the React client.
 
 ## About
 
-Built by **Samuel Maina**, a software engineer with 4 years of experience.
+Built by **Samuel Maina**, a full-stack software engineer with 5+ years of experience.
 
 - GitHub: [@samuelmaina](https://github.com/samuelmaina)
 - Repository: [samuelmaina/proofledger](https://github.com/samuelmaina/proofledger)
