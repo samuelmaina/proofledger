@@ -17,17 +17,17 @@ const demoUser = {
 };
 
 const defaultPayloads: Record<string, unknown> = {
-  '/api/currencies': {
+  '/api/v1/currencies': {
     defaultCurrency: 'KES',
     currencies: [
       { code: 'KES', decimals: 2 },
       { code: 'USD', decimals: 2 },
     ],
   },
-  '/api/accounts': [],
-  '/api/transfers': [],
-  '/api/integrity': { ok: true, totals: [], accountsChecked: 0, transfersChecked: 0, problems: [] },
-  '/api/admin/users': [adminUser, demoUser],
+  '/api/v1/accounts': [],
+  '/api/v1/transfers': [],
+  '/api/v1/integrity': { ok: true, totals: [], accountsChecked: 0, transfersChecked: 0, problems: [] },
+  '/api/v1/admin/users': [adminUser, demoUser],
 };
 
 function installFetch(options: {
@@ -37,7 +37,7 @@ function installFetch(options: {
   loginBody?: unknown;
 } = {}) {
   const payloads = { ...defaultPayloads };
-  if (options.me !== undefined) payloads['/api/auth/me'] = options.me;
+  if (options.me !== undefined) payloads['/api/v1/auth/me'] = options.me;
   const calls: Array<{ path: string; method: string; auth: string | null }> = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input.toString();
@@ -45,7 +45,7 @@ function installFetch(options: {
     const method = init?.method ?? 'GET';
     const headers = new Headers(init?.headers);
     calls.push({ path, method, auth: headers.get('Authorization') });
-    if (method === 'POST' && path === '/api/auth/login') {
+    if (method === 'POST' && path === '/api/v1/auth/login') {
       if ((options.loginStatus ?? 200) !== 200) {
         return jsonResponse({ status: 401, title: 'Unauthorized', detail: 'invalid username or password' }, 401);
       }
@@ -58,10 +58,10 @@ function installFetch(options: {
         },
       );
     }
-    if (method === 'POST' && path === '/api/auth/logout') {
+    if (method === 'POST' && path === '/api/v1/auth/logout') {
       return jsonResponse(null, 204);
     }
-    if (path === '/api/auth/me') {
+    if (path === '/api/v1/auth/me') {
       if ((options.meStatus ?? 200) !== 200 || options.me === undefined) {
         return jsonResponse({ status: 401, title: 'Unauthorized', detail: 'invalid or expired token' }, 401);
       }
@@ -107,7 +107,7 @@ describe('Authentication and authorization UI', () => {
     expect(localStorage.getItem('proofledger.auth.token')).toBe('fresh-jwt');
     expect(screen.getByText('admin')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Admin panel' })).toHaveAttribute('href', '/admin');
-    const ledgerCalls = calls.filter((call) => call.path === '/api/accounts');
+    const ledgerCalls = calls.filter((call) => call.path === '/api/v1/accounts');
     expect(ledgerCalls.length).toBeGreaterThan(0);
     expect(ledgerCalls.every((call) => call.auth === 'Bearer fresh-jwt')).toBe(true);
   });
@@ -130,7 +130,7 @@ describe('Authentication and authorization UI', () => {
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(localStorage.getItem('proofledger.auth.token')).toBeNull();
-    const meCall = calls.find((call) => call.path === '/api/auth/me');
+    const meCall = calls.find((call) => call.path === '/api/v1/auth/me');
     expect(meCall?.auth).toBe('Bearer expired-jwt');
   });
 
@@ -143,7 +143,7 @@ describe('Authentication and authorization UI', () => {
     expect(await screen.findByRole('heading', { name: 'Admin access required' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Admin panel' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to ledger' })).toHaveAttribute('href', '/');
-    expect(calls.some((call) => call.path === '/api/admin/users')).toBe(false);
+    expect(calls.some((call) => call.path === '/api/v1/admin/users')).toBe(false);
     expect(screen.getByText('demo')).toBeInTheDocument();
     expect(screen.getByText('USER')).toBeInTheDocument();
   });
@@ -157,7 +157,7 @@ describe('Authentication and authorization UI', () => {
 
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(localStorage.getItem('proofledger.auth.token')).toBeNull();
-    const logout = calls.find((call) => call.path === '/api/auth/logout');
+    const logout = calls.find((call) => call.path === '/api/v1/auth/logout');
     expect(logout?.method).toBe('POST');
     expect(logout?.auth).toBe('Bearer admin-jwt');
   });

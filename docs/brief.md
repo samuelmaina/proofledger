@@ -45,7 +45,7 @@ does not change. The code also checks the wider ledger rules on every read.
 
 Real money, bank connections, foreign exchange, currency conversion, currency
 decimal places other than 2, per-transaction proof certificates, loans,
-interest, user accounts, roles, production deployment, and regulatory
+interest, production-grade user management, production deployment, and regulatory
 certification. The security review must list these gaps before any real-money
 use.
 

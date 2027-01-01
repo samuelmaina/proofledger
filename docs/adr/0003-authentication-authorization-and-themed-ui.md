@@ -23,11 +23,11 @@ demo with no external identity provider.
    (8 hours). The filter verifies the signature and claims, then checks the
    session row by `jti`. Logout deletes the row, so the JWT is revoked before
    expiry. Expired sessions are rejected and pruned on login.
-3. Add public `POST /api/auth/login`, authenticated `GET /api/auth/me` and
-   `POST /api/auth/logout`, and `ADMIN`-only `GET/POST /api/admin/users`.
+3. Add public `POST /api/v1/auth/login`, authenticated `GET /api/v1/auth/me` and
+   `POST /api/v1/auth/logout`, and `ADMIN`-only `GET/POST /api/v1/admin/users`.
    All other `/api` routes require `Authorization: Bearer <token>` and return
    `401` ProblemDetail with `WWW-Authenticate: Bearer` when missing or invalid.
-   `/api/admin/**` returns `403` ProblemDetail for a signed-in `USER`.
+   `/api/v1/admin/**` returns `403` ProblemDetail for a signed-in `USER`.
 4. Seed bootstrap `ADMIN` and `USER` accounts from configuration and
    environment variables (`PROOFLEDGER_ADMIN_PASSWORD`,
    `PROOFLEDGER_DEMO_PASSWORD`), with local-demo defaults only. Startup validates

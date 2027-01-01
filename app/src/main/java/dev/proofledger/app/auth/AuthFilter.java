@@ -45,8 +45,8 @@ public class AuthFilter extends OncePerRequestFilter {
         response.setHeader("Content-Security-Policy", CSP);
 
         String path = request.getRequestURI();
-        boolean api = path.equals("/api") || path.startsWith("/api/");
-        if (!api || path.equals("/api/auth/login")) {
+        boolean api = path.equals("/api/v1") || path.startsWith("/api/v1/");
+        if (!api || path.equals("/api/v1/auth/login")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -68,7 +68,7 @@ public class AuthFilter extends OncePerRequestFilter {
         }
         request.setAttribute(USER_ATTRIBUTE, user.get());
         request.setAttribute(TOKEN_ATTRIBUTE, token);
-        boolean adminPath = path.equals("/api/admin") || path.startsWith("/api/admin/");
+        boolean adminPath = path.equals("/api/v1/admin") || path.startsWith("/api/v1/admin/");
         if (adminPath && !"ADMIN".equals(user.get().role())) {
             forbidden(response, "admin role required");
             return;

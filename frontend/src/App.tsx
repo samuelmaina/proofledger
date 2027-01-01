@@ -486,6 +486,12 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newRole, setNewRole] = useState<'ADMIN' | 'USER'>('USER');
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [userMessage, setUserMessage] = useState<string | null>(null);
+
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -511,6 +517,28 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
       setLoading(false);
     }
   }, []);
+
+  async function handleCreateUser(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCreatingUser(true);
+    setUserMessage(null);
+    try {
+      const created = await api.createUser({
+        username: newUsername,
+        password: newPassword,
+        role: newRole,
+      });
+      setUsers((current) => [...current, created].sort((a, b) => a.id - b.id));
+      setNewUsername('');
+      setNewPassword('');
+      setNewRole('USER');
+      setUserMessage(`Created user ${created.username}.`);
+    } catch (err) {
+      setUserMessage(err instanceof Error ? err.message : 'Could not create user.');
+    } finally {
+      setCreatingUser(false);
+    }
+  }
 
   useEffect(() => {
     void loadData();
@@ -684,10 +712,53 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
         </section>
 
         <section className="card">
-          <h3 className="text-lg font-bold tracking-tight">Local users</h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-lg font-bold tracking-tight">Local users</h3>
+
+          </div>
           <p className="text-sm opacity-70">
-            Users are managed by an administrator through the API. This view is read-only.
+            Administrators can create local users here. Passwords must be at least 12 characters.
           </p>
+          <form className="mt-3 grid gap-3 rounded-xl border border-[var(--border)] p-4" onSubmit={(event) => void handleCreateUser(event)}>
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="grid gap-1 text-sm">
+                <span>Username</span>
+                <input
+                  className="input"
+                  value={newUsername}
+                  onChange={(event) => setNewUsername(event.target.value)}
+                  placeholder="new.user"
+                  autoComplete="off"
+                  required
+                />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span>Password</span>
+                <input
+                  className="input"
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  placeholder="At least 12 characters"
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span>Role</span>
+                <select className="input" value={newRole} onChange={(event) => setNewRole(event.target.value as 'ADMIN' | 'USER')}>
+                  <option value="USER">User</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" className="btn-primary" disabled={creatingUser}>
+                {creatingUser ? 'Creating…' : 'Create user'}
+              </button>
+              {userMessage && <span className="text-sm opacity-80">{userMessage}</span>}
+            </div>
+          </form>
           <div className="table-scroll mt-3">
             <table className="data-table">
               <caption>Local users</caption>

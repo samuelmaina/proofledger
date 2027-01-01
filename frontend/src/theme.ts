@@ -12,10 +12,9 @@ export function readStoredTheme(): ThemeMode {
       return saved;
     }
   } catch {
-    // fall through to the system preference
+    // fall through to the default light theme
   }
-  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-  return prefersDark ? 'dark' : 'light';
+  return 'light';
 }
 
 export function readStoredAccent(): Accent {
@@ -27,7 +26,7 @@ export function readStoredAccent(): Accent {
   } catch {
     // fall through to the default accent
   }
-  return 'indigo';
+  return 'emerald';
 }
 
 export function applyTheme(theme: ThemeMode, accent: Accent): void {

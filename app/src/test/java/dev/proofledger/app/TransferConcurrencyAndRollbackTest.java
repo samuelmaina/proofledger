@@ -2,6 +2,7 @@ package dev.proofledger.app;
 
 import com.jayway.jsonpath.JsonPath;
 import dev.proofledger.app.repository.TransferRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +50,7 @@ class TransferConcurrencyAndRollbackTest {
 
     @BeforeEach
     void loginForTests() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"admin\",\"password\":\"proofledger-admin\"}"))
                 .andExpect(status().isOk())
@@ -59,6 +60,13 @@ class TransferConcurrencyAndRollbackTest {
 
     private ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {
         return mockMvc.perform(builder.header("Authorization", "Bearer " + authToken));
+    }
+
+    @AfterEach
+    void cleanUpSharedDatabase() {
+        jdbc.sql("delete from ledger_entries").update();
+        jdbc.sql("delete from transfers").update();
+        jdbc.sql("delete from accounts").update();
     }
 
     @Autowired
@@ -82,7 +90,7 @@ class TransferConcurrencyAndRollbackTest {
             for (int i = 0; i < threads; i++) {
                 Callable<MvcResult> task = () -> {
                     start.await();
-                    return perform(post("/api/transfers")
+                    return perform(post("/api/v1/transfers")
                                     .header("Idempotency-Key", key)
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content(body))
@@ -115,7 +123,7 @@ class TransferConcurrencyAndRollbackTest {
         assertEquals(1, count("select count(*) from transfers where idempotency_key = ?", key));
         assertEquals(9000, balanceOf(source));
         assertEquals(1000, balanceOf(destination));
-        perform(get("/api/integrity"))
+        perform(get("/api/v1/integrity"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ok").value(true));
     }
@@ -130,7 +138,7 @@ class TransferConcurrencyAndRollbackTest {
         doThrow(new RuntimeException("simulated write failure")).when(transferRepository)
                 .insert(anyString(), anyLong(), anyLong(), anyString(), anyLong(), any(), any());
 
-        perform(post("/api/transfers")
+        perform(post("/api/v1/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -143,7 +151,7 @@ class TransferConcurrencyAndRollbackTest {
         assertEquals(0, balanceOf(destination));
 
         // A retry with the same key after the failed attempt posts once.
-        perform(post("/api/transfers")
+        perform(post("/api/v1/transfers")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(transferBody(source, destination, 1000)))
@@ -153,7 +161,7 @@ class TransferConcurrencyAndRollbackTest {
     }
 
     private long createAccount(String name, String currency, long opening) throws Exception {
-        MvcResult result = perform(post("/api/accounts")
+        MvcResult result = perform(post("/api/v1/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"" + name + "\",\"currency\":\"" + currency
                                 + "\",\"openingBalanceMinor\":" + opening + "}"))
@@ -163,7 +171,7 @@ class TransferConcurrencyAndRollbackTest {
     }
 
     private long balanceOf(long accountId) throws Exception {
-        MvcResult result = perform(get("/api/accounts")).andExpect(status().isOk()).andReturn();
+        MvcResult result = perform(get("/api/v1/accounts")).andExpect(status().isOk()).andReturn();
         List<Number> balances = JsonPath.read(result.getResponse().getContentAsString(),
                 "$[?(@.id == " + accountId + ")].balanceMinor");
         return balances.get(0).longValue();

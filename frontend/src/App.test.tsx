@@ -11,19 +11,19 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function installFetch(overrides: Record<string, unknown>) {
   const defaults: Record<string, unknown> = {
-    '/api/auth/me': {
+    '/api/v1/auth/me': {
       id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z',
     },
-    '/api/currencies': {
+    '/api/v1/currencies': {
       defaultCurrency: 'KES',
       currencies: [
         { code: 'KES', decimals: 2 },
         { code: 'USD', decimals: 2 },
       ],
     },
-    '/api/accounts': [],
-    '/api/transfers': [],
-    '/api/integrity': {
+    '/api/v1/accounts': [],
+    '/api/v1/transfers': [],
+    '/api/v1/integrity': {
       ok: true,
       totals: [
         { currency: 'KES', totalOpeningBalanceMinor: 10000, totalBalanceMinor: 10000 },
@@ -70,7 +70,7 @@ describe('App', () => {
 
   it('shows a clear failure state with integrity problems', async () => {
     installFetch({
-      '/api/integrity': {
+      '/api/v1/integrity': {
         ok: false,
         totals: [{ currency: 'KES', totalOpeningBalanceMinor: 10000, totalBalanceMinor: 9000 }],
         accountsChecked: 1,
@@ -96,10 +96,10 @@ describe('App', () => {
       const url = typeof input === 'string' ? input : input.toString();
       const path = url.split('?')[0];
       const method = init?.method ?? 'GET';
-      if (path === '/api/auth/me') {
+      if (path === '/api/v1/auth/me') {
         return jsonResponse({ id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z' });
       }
-      if (method === 'POST' && path === '/api/transfers') {
+      if (method === 'POST' && path === '/api/v1/transfers') {
         idempotencyKeys.push(String(new Headers(init?.headers).get('Idempotency-Key')));
         transferId += 1;
         const body = JSON.parse(String(init?.body)) as { sourceAccountId: number; destinationAccountId: number; amountMinor: number };
@@ -119,13 +119,13 @@ describe('App', () => {
         transfers.push(created);
         return jsonResponse(created, 201);
       }
-      if (path === '/api/currencies') {
+      if (path === '/api/v1/currencies') {
         return jsonResponse({ defaultCurrency: 'KES', currencies: [{ code: 'KES', decimals: 2 }, { code: 'USD', decimals: 2 }] });
       }
-      if (path === '/api/accounts') {
+      if (path === '/api/v1/accounts') {
         return jsonResponse(accounts);
       }
-      if (path === '/api/transfers') {
+      if (path === '/api/v1/transfers') {
         return jsonResponse(transfers.map((item) => {
           const { postings: _postings, replayed: _replayed, ...summary } = item;
           void _postings;
@@ -133,11 +133,11 @@ describe('App', () => {
           return summary;
         }));
       }
-      if (path.startsWith('/api/transfers/')) {
+      if (path.startsWith('/api/v1/transfers/')) {
         const id = Number(path.split('/').pop());
         return jsonResponse(transfers.find((item) => item.id === id));
       }
-      if (path === '/api/integrity') {
+      if (path === '/api/v1/integrity') {
         return jsonResponse({ ok: true, totals: [], accountsChecked: 2, transfersChecked: transfers.length, problems: [] });
       }
       return jsonResponse({ title: 'Not found', status: 404 }, 404);

@@ -39,6 +39,12 @@ export interface CreateAccountInput {
   openingBalanceMinor: number;
 }
 
+export interface CreateUserInput {
+  username: string;
+  password: string;
+  role: 'ADMIN' | 'USER';
+}
+
 export interface Posting {
   accountId: number;
   direction: 'DEBIT' | 'CREDIT';
@@ -163,49 +169,56 @@ async function request<T>(path: string, init?: RequestInit, sendToken = true): P
 export const api = {
   login(username: string, password: string): Promise<LoginResponse> {
     return request<LoginResponse>(
-      '/api/auth/login',
+      '/api/v1/auth/login',
       { method: 'POST', body: JSON.stringify({ username, password }) },
       false,
     );
   },
 
   me(): Promise<AuthUser> {
-    return request<AuthUser>('/api/auth/me');
+    return request<AuthUser>('/api/v1/auth/me');
   },
 
   logout(): Promise<void> {
-    return request<void>('/api/auth/logout', { method: 'POST' });
+    return request<void>('/api/v1/auth/logout', { method: 'POST' });
   },
 
   getAdminUsers(): Promise<AuthUser[]> {
-    return request<AuthUser[]>('/api/admin/users');
+    return request<AuthUser[]>('/api/v1/admin/users');
+  },
+
+  createUser(input: CreateUserInput): Promise<AuthUser> {
+    return request<AuthUser>('/api/v1/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   },
 
   getCurrencies(): Promise<CurrencyResponse> {
-    return request<CurrencyResponse>('/api/currencies');
+    return request<CurrencyResponse>('/api/v1/currencies');
   },
 
   getAccounts(): Promise<Account[]> {
-    return request<Account[]>('/api/accounts');
+    return request<Account[]>('/api/v1/accounts');
   },
 
   createAccount(input: CreateAccountInput): Promise<Account> {
-    return request<Account>('/api/accounts', {
+    return request<Account>('/api/v1/accounts', {
       method: 'POST',
       body: JSON.stringify(input),
     });
   },
 
   getTransfers(): Promise<TransferSummary[]> {
-    return request<TransferSummary[]>('/api/transfers');
+    return request<TransferSummary[]>('/api/v1/transfers');
   },
 
   getTransfer(id: number): Promise<Transfer> {
-    return request<Transfer>(`/api/transfers/${id}`);
+    return request<Transfer>(`/api/v1/transfers/${id}`);
   },
 
   createTransfer(idempotencyKey: string, input: CreateTransferInput): Promise<Transfer> {
-    return request<Transfer>('/api/transfers', {
+    return request<Transfer>('/api/v1/transfers', {
       method: 'POST',
       headers: {
         'Idempotency-Key': idempotencyKey,
@@ -215,6 +228,6 @@ export const api = {
   },
 
   getIntegrity(): Promise<Integrity> {
-    return request<Integrity>('/api/integrity');
+    return request<Integrity>('/api/v1/integrity');
   },
 };

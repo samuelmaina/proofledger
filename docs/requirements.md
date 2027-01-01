@@ -57,11 +57,11 @@ The system returns the enabled currencies, the default currency, and `decimals: 
 for every currency.
 
 Acceptance criteria:
-- Given the app with default configuration, when `GET /api/currencies` is called,
+- Given the app with default configuration, when `GET /api/v1/currencies` is called,
   then `200` returns `defaultCurrency: "KES"` and sorted currencies that include
   `KES` and `USD`, each with `decimals: 2`.
 - Given another valid 2-decimal ISO 4217 code is configured as enabled, when
-  `GET /api/currencies` is called, then that code is included in sorted order.
+  `GET /api/v1/currencies` is called, then that code is included in sorted order.
 - Given the app is configured with an invalid code or a non-2-decimal currency,
   then startup or configuration validation rejects it.
 
@@ -70,12 +70,12 @@ The system creates an account with a name, optional currency (default `KES`), an
 a non-negative opening balance.
 
 Acceptance criteria:
-- Given a valid body without `currency`, when `POST /api/accounts` is called, then
+- Given a valid body without `currency`, when `POST /api/v1/accounts` is called, then
   `201` returns the account with `currency: "KES"`, equal opening and current
   balances, and `version: 0`.
-- Given `currency: "USD"` and a valid body, when `POST /api/accounts` is called,
+- Given `currency: "USD"` and a valid body, when `POST /api/v1/accounts` is called,
   then `201` returns the account with `currency: "USD"`.
-- Given `currency` is unknown or disabled, when `POST /api/accounts` is called,
+- Given `currency` is unknown or disabled, when `POST /api/v1/accounts` is called,
   then `400` returns a ProblemDetail and no account is stored.
 - Given a blank name, a name longer than 80 characters after trim, or an opening
   balance below 0 or above 1,000,000,000,000 minor units, then `400` returns a
@@ -87,9 +87,9 @@ Acceptance criteria:
 The system lists accounts by id and can filter them by enabled currency.
 
 Acceptance criteria:
-- Given several accounts, when `GET /api/accounts` is called, then `200` returns
+- Given several accounts, when `GET /api/v1/accounts` is called, then `200` returns
   all accounts ordered by `id`.
-- Given accounts in `KES` and `USD`, when `GET /api/accounts?currency=USD` is
+- Given accounts in `KES` and `USD`, when `GET /api/v1/accounts?currency=USD` is
   called, then `200` returns only `USD` accounts.
 - Given an unknown or disabled currency filter, then `400` returns a
   ProblemDetail.
@@ -102,7 +102,7 @@ the source for the same positive amount.
 
 Acceptance criteria:
 - Given two accounts in the same currency and a valid positive amount, when
-  `POST /api/transfers` is called with a valid `Idempotency-Key`, then `201`
+  `POST /api/v1/transfers` is called with a valid `Idempotency-Key`, then `201`
   returns the transfer with its shared currency, amount, and two postings:
   `DEBIT` destination and `CREDIT` source, both for the full amount.
 - Given source and destination are the same account, then `400` returns a
@@ -136,11 +136,11 @@ same request returns the original transfer and never posts twice. Reuse with a
 different request is rejected.
 
 Acceptance criteria:
-- Given a new key and valid request, when `POST /api/transfers` is called, then
+- Given a new key and valid request, when `POST /api/v1/transfers` is called, then
   `201` returns `replayed: false` and stores one transfer and two ledger entries,
   with no proof certificate.
 - Given the same key and the same source, destination, and amount are sent again,
-  when `POST /api/transfers` is called, then `200` returns the original transfer
+  when `POST /api/v1/transfers` is called, then `200` returns the original transfer
   id and data with `replayed: true`, and account balances, posting count, and
   transfer count do not change.
 - Given the same key is reused with a different source account, destination
@@ -205,7 +205,7 @@ checks derived balances and journal rules, and never adds totals from different
 currencies.
 
 Acceptance criteria:
-- Given accounts and transfers in `KES` and `USD`, when `GET /api/integrity` is
+- Given accounts and transfers in `KES` and `USD`, when `GET /api/v1/integrity` is
   called, then `200` returns `totals` with one entry per currency that has
   accounts, sorted by currency code, and each total balance equals the total
   opening balances for that currency.
@@ -220,9 +220,9 @@ Acceptance criteria:
 The system exposes transfer history and one transfer by id.
 
 Acceptance criteria:
-- Given transfers exist, when `GET /api/transfers` is called, then `200` returns
+- Given transfers exist, when `GET /api/v1/transfers` is called, then `200` returns
   transfers newest first, each with `currency`, without `postings` or `replayed`.
-- Given a transfer id, when `GET /api/transfers/{id}` is called, then `200`
+- Given a transfer id, when `GET /api/v1/transfers/{id}` is called, then `200`
   returns the transfer with its postings, matching the create response shape.
 - Given an unknown id, then `404` returns a ProblemDetail.
 
@@ -245,7 +245,7 @@ The React client loads enabled currencies, creates accounts, lists accounts, and
 shows money with exactly 2 decimal places.
 
 Acceptance criteria:
-- Given the app loads, when `GET /api/currencies` succeeds, then the account form
+- Given the app loads, when `GET /api/v1/currencies` succeeds, then the account form
   defaults to `KES` and offers `USD` and other enabled currencies.
 - Given account rows, `KES` amounts show as `KSh`, `USD` amounts show as `$`, and
   other currencies show their ISO code, always with 2 decimals.
@@ -319,7 +319,7 @@ short-lived bearer JWT session token.
 
 Acceptance criteria:
 - Given a valid bootstrap `ADMIN` username and password, when
-  `POST /api/auth/login` is called, then `200` returns a bearer `token`, `tokenType`,
+  `POST /api/v1/auth/login` is called, then `200` returns a bearer `token`, `tokenType`,
   `expiresAt`, and the user (`id`, `username`, `role`, `enabled`, `createdAt`) with
   no password or hash field.
 - Given a wrong password or unknown username, then `401` returns a generic
@@ -327,9 +327,9 @@ Acceptance criteria:
   reveal which field failed.
 - Given a missing or invalid username or password field, then `400` returns a
   ProblemDetail.
-- Given a valid token, when `GET /api/auth/me` is called with
+- Given a valid token, when `GET /api/v1/auth/me` is called with
   `Authorization: Bearer <token>`, then `200` returns the user.
-- Given a valid token, when `POST /api/auth/logout` is called, then `204` is
+- Given a valid token, when `POST /api/v1/auth/logout` is called, then `204` is
   returned and the token cannot be used again (`401` on later calls).
 - Given an expired, unknown, or malformed token, then `401` returns a ProblemDetail
   and `WWW-Authenticate: Bearer`.
@@ -346,14 +346,14 @@ management access. A signed-in `USER` cannot call admin endpoints.
 
 Acceptance criteria:
 - Given no `Authorization` header, when any `/api` endpoint other than
-  `POST /api/auth/login` is called, then `401` returns a ProblemDetail and no
+  `POST /api/v1/auth/login` is called, then `401` returns a ProblemDetail and no
   ledger data.
 - Given a valid `USER` token, then currencies, accounts, transfers, and integrity
   endpoints return their normal responses.
-- Given a valid `USER` token, when `GET /api/admin/users` or
-  `POST /api/admin/users` is called, then `403` returns a ProblemDetail.
-- Given a valid `ADMIN` token, then `GET /api/admin/users` returns users ordered by
-  id without password hashes, and `POST /api/admin/users` creates a user with a
+- Given a valid `USER` token, when `GET /api/v1/admin/users` or
+  `POST /api/v1/admin/users` is called, then `403` returns a ProblemDetail.
+- Given a valid `ADMIN` token, then `GET /api/v1/admin/users` returns users ordered by
+  id without password hashes, and `POST /api/v1/admin/users` creates a user with a
   valid username, a password of 12 to 128 characters, and role `ADMIN` or `USER`.
 - Given a duplicate username, then `409` returns a ProblemDetail. Given an invalid
   username, password, or role, then `400` returns a ProblemDetail.
@@ -424,6 +424,6 @@ QA fills the test IDs and results later.
 |---|---|
 | Which extra currencies are enabled by default? | Only `KES` and `USD`; others through configuration. |
 | What is the default `Idempotency-Key` lifetime for replay lookup? | Keep keys forever for the first version; no expiry. |
-| Should `GET /api/transfers/{id}` include `replayed: false`? | Use the same shape as the create response with `replayed: false`. |
+| Should `GET /api/v1/transfers/{id}` include `replayed: false`? | Use the same shape as the create response with `replayed: false`. |
 | What should a disabled or non-2-decimal configured currency do? | Reject at startup with a clear error. |
 | How should the client handle a lost response after submit? | Keep the same key for a retry; if the user changes the request, generate a new key. |

@@ -55,22 +55,22 @@ const transferDetail = {
 
 function installFetch(overrides: Record<string, unknown> = {}) {
   const payloads: Record<string, unknown> = {
-    '/api/auth/me': {
+    '/api/v1/auth/me': {
       id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z',
     },
-    '/api/admin/users': [
+    '/api/v1/admin/users': [
       { id: 1, username: 'admin', role: 'ADMIN', enabled: true, createdAt: '2027-01-01T00:00:00Z' },
       { id: 2, username: 'demo', role: 'USER', enabled: true, createdAt: '2027-01-01T00:00:01Z' },
     ],
-    '/api/currencies': {
+    '/api/v1/currencies': {
       defaultCurrency: 'KES',
       currencies: [
         { code: 'KES', decimals: 2 },
         { code: 'USD', decimals: 2 },
       ],
     },
-    '/api/accounts': [accountOne, accountTwo, accountThree],
-    '/api/transfers': [
+    '/api/v1/accounts': [accountOne, accountTwo, accountThree],
+    '/api/v1/transfers': [
       {
         id: 1,
         sourceAccountId: 1,
@@ -80,8 +80,8 @@ function installFetch(overrides: Record<string, unknown> = {}) {
         createdAt: '2027-01-01T00:00:03Z',
       },
     ],
-    '/api/transfers/1': transferDetail,
-    '/api/integrity': {
+    '/api/v1/transfers/1': transferDetail,
+    '/api/v1/integrity': {
       ok: true,
       totals: [
         { currency: 'KES', totalOpeningBalanceMinor: 10000, totalBalanceMinor: 10000 },
@@ -154,7 +154,7 @@ describe('AdminPanel', () => {
   it('shows a clear failure state with integrity problems as text', async () => {
     window.history.pushState({}, '', '/admin');
     installFetch({
-      '/api/integrity': {
+      '/api/v1/integrity': {
         ok: false,
         totals: [{ currency: 'KES', totalOpeningBalanceMinor: 10000, totalBalanceMinor: 9000 }],
         accountsChecked: 1,
@@ -173,12 +173,12 @@ describe('AdminPanel', () => {
     const { calls } = installFetch();
     render(<App />);
     await screen.findByText('Integrity: OK');
-    const before = calls.filter((call) => call.path === '/api/integrity').length;
+    const before = calls.filter((call) => call.path === '/api/v1/integrity').length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh data' }));
 
     await waitFor(() => {
-      const after = calls.filter((call) => call.path === '/api/integrity').length;
+      const after = calls.filter((call) => call.path === '/api/v1/integrity').length;
       expect(after).toBe(before + 1);
     });
     expect(calls.every((call) => call.method === 'GET')).toBe(true);

@@ -26,12 +26,12 @@ and acceptance coverage on `release/v0.2.0`.
   units and per-currency totals are never combined.
 - Transfers and ledger entries remain append-only; no update or delete paths were
   added.
-- All `/api` routes except `POST /api/auth/login` require a bearer JWT. Tokens
+- All `/api` routes except `POST /api/v1/auth/login` require a bearer JWT. Tokens
   are standard HS256 JWTs (Nimbus JOSE+JWT) with `iss`, `sub`, `uid`, `role`,
   `jti`, `iat`, and `exp`. Logout revokes the hashed `jti`.
 - Passwords use Spring Security BCrypt through `BCryptPasswordEncoder`. No custom
   password hasher remains.
-- `/api/admin/users` requires the ADMIN role; USER receives 403. `/admin` is
+- `/api/v1/admin/users` requires the ADMIN role; USER receives 403. `/admin` is
   gated in the client and the admin panel remains read-only.
 - Security headers are added by `AuthFilter`.
 - The UI preserves required text and test selectors; all frontend tests pass.

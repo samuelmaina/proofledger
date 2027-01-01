@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/integrity")
+@RequestMapping("/api/v1/integrity")
 public class IntegrityController {
     private final LedgerService service;
 
