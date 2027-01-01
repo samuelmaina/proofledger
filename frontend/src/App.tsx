@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Account, type AuthUser, type CurrencyItem, type Integrity, type Transfer, type TransferSummary } from './api';
 import { applyTheme, persistTheme, readStoredAccent, readStoredTheme } from './theme';
 import { destinationOptions } from './transfer';
@@ -6,6 +6,7 @@ import { getStoredToken, setStoredToken } from './api';
 import AppHeader, { Footer } from './AppHeader';
 import LoginPage from './LoginPage';
 import ForbiddenPage from './ForbiddenPage';
+const AdminScene = lazy(() => import('./AdminScene'));
 
 function formatMinor(amountMinor: number, currency: string): string {
   const major = amountMinor / 100;
@@ -547,9 +548,22 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
   return (
     <div className="app">
       <AppHeader session={session} onLogout={onLogout} adminView />
+      <nav className="admin-nav card" aria-label="Admin sections">
+        <a href="#overview">Overview</a>
+        <a href="#integrity">Integrity</a>
+        <a href="#currencies">Currencies</a>
+        <a href="#accounts">Accounts</a>
+        <a href="#transfers">Transfers</a>
+        <a href="#users">Users</a>
+      </nav>
       <main className="space-y-5">
-        <section className="card">
-          <h2 className="text-xl font-bold tracking-tight">Read-only overview</h2>
+        <section className="card" id="overview">
+          <div className="admin-hero">
+            <Suspense fallback={null}>
+              <AdminScene />
+            </Suspense>
+            <div>
+              <h2 className="text-xl font-bold tracking-tight">Read-only overview</h2>
           <p className="notice mt-2" role="status">
             Local read-only admin panel. Ledger data and the local user list are read-only. Admin
             access is required.
@@ -558,9 +572,11 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
             This panel never posts transfers or changes ledger data. It only reads accounts,
             transfers, integrity, and local users.
           </p>
+            </div>
+          </div>
         </section>
 
-        <section className="card">
+        <section className="card" id="integrity">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h3 className="text-lg font-bold tracking-tight">Integrity</h3>
             <button type="button" className="btn-secondary compact" onClick={() => void loadData()} disabled={loading}>
@@ -609,11 +625,26 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
                   </tbody>
                 </table>
               </div>
+              <div className="currency-chart" aria-label="Balance by currency chart">
+                {integrity.totals.map((total) => {
+                  const max = Math.max(...integrity.totals.map((item) => item.totalBalanceMinor), 1);
+                  const width = Math.max(4, (total.totalBalanceMinor / max) * 100);
+                  return (
+                    <div className="currency-bar-row" key={total.currency}>
+                      <span>{total.currency}</span>
+                      <div className="currency-bar-track">
+                        <div className="currency-bar-fill" style={{ width: `${width}%` }} />
+                      </div>
+                      <span>{formatMinor(total.totalBalanceMinor, total.currency)}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </>
           )}
         </section>
 
-        <section className="card">
+        <section className="card" id="currencies">
           <h3 className="text-lg font-bold tracking-tight">Currencies</h3>
           <p className="mt-1 text-sm opacity-65">Default currency: {defaultCurrency || 'Loading…'}</p>
           <div className="table-scroll mt-3">
@@ -637,7 +668,7 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
           </div>
         </section>
 
-        <section className="card">
+        <section className="card" id="accounts">
           <h3 className="text-lg font-bold tracking-tight">Accounts</h3>
           <div className="table-scroll mt-3">
             <table className="data-table">
@@ -668,9 +699,23 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
               </tbody>
             </table>
           </div>
+          <div className="currency-chart" aria-label="Account balances chart">
+            {accounts.map((account) => {
+              const max = Math.max(...accounts.map((item) => item.balanceMinor), 1);
+              const width = Math.max(4, (account.balanceMinor / max) * 100);
+              return (
+                <div className="currency-bar-row" key={account.id} title={formatMinor(account.balanceMinor, account.currency)}>
+                  <span>#{account.id}</span>
+                  <div className="currency-bar-track">
+                    <div className="currency-bar-fill" style={{ width: `${width}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
-        <section className="card">
+        <section className="card" id="transfers">
           <h3 className="text-lg font-bold tracking-tight">Transfer activity</h3>
           <div className="table-scroll mt-3">
             <table className="data-table">
@@ -711,7 +756,7 @@ function AdminPanel({ session, onLogout }: AdminPanelProps) {
           </div>
         </section>
 
-        <section className="card">
+        <section className="card" id="users">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-lg font-bold tracking-tight">Local users</h3>
 
